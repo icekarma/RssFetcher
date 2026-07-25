@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="RssFetcher/RssFetcher.vcxproj" Id="e8949ee5-c72e-4a35-9da9-ff15ca175d05" />
+</Solution>
