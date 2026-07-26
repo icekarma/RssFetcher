@@ -43,32 +43,6 @@ namespace {
     // Functions
     //================================================
 
-    std::string WStringToUtf8String( std::wstring const& wstr ) {
-        if ( wstr.empty( ) ) {
-            return { };
-        }
-
-        DWORD lastError;
-
-        SetLastError( ERROR_SUCCESS );
-        int sizeNeeded { WideCharToMultiByte( CP_UTF8, 0, wstr.data( ), static_cast<int>( wstr.size( ) ), nullptr, 0, nullptr, nullptr ) };
-        lastError = GetLastError( );
-        if ( sizeNeeded <= 0 ) {
-            throw std::runtime_error { std::format( "WideCharToMultiByte failed to calculate string size: error {}", lastError ) };
-        }
-
-        std::string result( static_cast<size_t>( sizeNeeded ), 0 );
-
-        SetLastError( ERROR_SUCCESS );
-        int convertedLength { WideCharToMultiByte( CP_UTF8, 0, wstr.data( ), static_cast<int>( wstr.size( ) ), result.data( ), sizeNeeded, nullptr, nullptr ) };
-        lastError = GetLastError( );
-        if ( convertedLength <= 0 ) {
-            throw std::runtime_error { std::format( "WideCharToMultiByte failed to convert string: error {}", lastError ) };
-        }
-
-        return result;
-    }
-
 #if 0
     std::wstring Utf8StringToWString( std::string const& utf8Str ) {
         if ( utf8Str.empty( ) ) {
@@ -94,39 +68,7 @@ namespace {
 
         return result;
     }
-#endif // 0
 
-    SYSTEMTIME HttpDateToSystemTime( std::wstring const& httpDate ) {
-        if ( httpDate.empty( ) ) {
-            return { };
-        }
-
-        SYSTEMTIME sysTime;
-        BOOL success;
-        DWORD lastError;
-
-        SetLastError( ERROR_SUCCESS );
-        success   = WinHttpTimeToSystemTime( httpDate.c_str( ), &sysTime );
-        lastError = GetLastError( );
-        if ( !success ) {
-            throw std::runtime_error { std::format( "Failed to parse HTTP date string: error {}", lastError ) };
-        }
-
-        return sysTime;
-    }
-
-    constexpr tm SystemTimeToTm( SYSTEMTIME const& sysTime ) {
-        return {
-            sysTime.wSecond,
-            sysTime.wMinute,
-            sysTime.wHour,
-            sysTime.wDay,
-            sysTime.wMonth - 1,
-            sysTime.wYear  - 1900,
-        };
-    }
-
-#if 0
     bool SetFileLastModifiedTime( std::wstring const& filePath, SYSTEMTIME const& sysTime ) {
         BOOL success;
         DWORD lastError;
@@ -162,7 +104,74 @@ namespace {
 
         return true;
     }
+
+    std::wstring GetNodeText( IXMLDOMNode* parent, std::wstring const& xpath ) {
+        IXMLDOMNodePtr node;
+        HRESULT hr;
+
+        hr = parent->selectSingleNode( _bstr_t { xpath.c_str( ) }, &node );
+        if ( FAILED( hr ) || !node ) {
+            throw std::runtime_error { std::format( "Failed to select node '{}': error {:#010x}", WStringToUtf8String( xpath ), hr ) };
+        }
+        return GetNodeText( node );
+    }
 #endif // 0
+
+    std::string WStringToUtf8String( std::wstring const& wstr ) {
+        if ( wstr.empty( ) ) {
+            return { };
+        }
+
+        DWORD lastError;
+
+        SetLastError( ERROR_SUCCESS );
+        int sizeNeeded { WideCharToMultiByte( CP_UTF8, 0, wstr.data( ), static_cast<int>( wstr.size( ) ), nullptr, 0, nullptr, nullptr ) };
+        lastError = GetLastError( );
+        if ( sizeNeeded <= 0 ) {
+            throw std::runtime_error { std::format( "WideCharToMultiByte failed to calculate string size: error {}", lastError ) };
+        }
+
+        std::string result( static_cast<size_t>( sizeNeeded ), 0 );
+
+        SetLastError( ERROR_SUCCESS );
+        int convertedLength { WideCharToMultiByte( CP_UTF8, 0, wstr.data( ), static_cast<int>( wstr.size( ) ), result.data( ), sizeNeeded, nullptr, nullptr ) };
+        lastError = GetLastError( );
+        if ( convertedLength <= 0 ) {
+            throw std::runtime_error { std::format( "WideCharToMultiByte failed to convert string: error {}", lastError ) };
+        }
+
+        return result;
+    }
+
+    SYSTEMTIME HttpDateToSystemTime( std::wstring const& httpDate ) {
+        if ( httpDate.empty( ) ) {
+            return { };
+        }
+
+        SYSTEMTIME sysTime;
+        BOOL success;
+        DWORD lastError;
+
+        SetLastError( ERROR_SUCCESS );
+        success   = WinHttpTimeToSystemTime( httpDate.c_str( ), &sysTime );
+        lastError = GetLastError( );
+        if ( !success ) {
+            throw std::runtime_error { std::format( "Failed to parse HTTP date string: error {}", lastError ) };
+        }
+
+        return sysTime;
+    }
+
+    constexpr tm SystemTimeToTm( SYSTEMTIME const& sysTime ) {
+        return {
+            sysTime.wSecond,
+            sysTime.wMinute,
+            sysTime.wHour,
+            sysTime.wDay,
+            sysTime.wMonth - 1,
+            sysTime.wYear  - 1900,
+        };
+    }
 
     std::wstring GetLastModified( ) {
         DWORD dataSize { };
@@ -201,6 +210,7 @@ namespace {
             std::cerr << std::format( "Failed to save Last-Modified value to registry: error {}", status );
             return false;
         }
+
         return true;
     }
 
@@ -217,19 +227,6 @@ namespace {
         SysFreeString( text );
         return result;
     }
-
-#if 0
-    std::wstring GetNodeText( IXMLDOMNode* parent, std::wstring const& xpath ) {
-        IXMLDOMNodePtr node;
-        HRESULT hr;
-
-        hr = parent->selectSingleNode( _bstr_t { xpath.c_str( ) }, &node );
-        if ( FAILED( hr ) || !node ) {
-            throw std::runtime_error { std::format( "Failed to select node '{}': error {:#010x}", WStringToUtf8String( xpath ), hr ) };
-        }
-        return GetNodeText( node );
-    }
-#endif // 0
 
     HttpResponse DownloadRssFeed( std::wstring const& url, std::wstring const& ifModifiedSince = { } ) {
         URL_COMPONENTS urlComp { sizeof( urlComp ), };
@@ -407,7 +404,7 @@ namespace {
         if ( !updatedNode ) {
             throw std::runtime_error { "No <updated> node found in XML." };
         }
-        std::wcout << L"Feed downloaded successfully; last updated: " << GetNodeText( updatedNode ) << L"\n";
+        std::wcout << L"Feed last updated at " << GetNodeText( updatedNode ) << L"\n";
     }
 
 }
