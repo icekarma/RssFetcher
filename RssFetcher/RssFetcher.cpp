@@ -111,7 +111,7 @@ namespace {
 
         hr = parent->selectSingleNode( _bstr_t { xpath.c_str( ) }, &node );
         if ( FAILED( hr ) || !node ) {
-            throw std::runtime_error { std::format( "Failed to select node '{}': error {:#010x}", WStringToUtf8String( xpath ), hr ) };
+            throw std::runtime_error { std::format( "Failed to select node '{}': error 0x{:08X}", WStringToUtf8String( xpath ), hr ) };
         }
         return GetNodeText( node );
     }
@@ -220,7 +220,7 @@ namespace {
         
         hr = node->get_text( &text );
         if ( FAILED( hr ) || !text ) {
-            throw std::runtime_error { std::format( "Failed to get text for node: error {:#010x}", hr ) };
+            throw std::runtime_error { std::format( "Failed to get text for node: error 0x{:08X}", hr ) };
         }
 
         std::wstring result( text, SysStringLen( text ) );
@@ -343,7 +343,7 @@ namespace {
     
         hr = CoCreateInstance( __uuidof( DOMDocument60 ), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS( &pDoc ) );
         if ( FAILED( hr ) ) {
-            throw std::runtime_error { std::format( "Failed to create MSXML DOMDocument60: error {:#010x}", hr ) };
+            throw std::runtime_error { std::format( "Failed to create MSXML DOMDocument60: error 0x{:08X}", hr ) };
         }
 
         pDoc->put_async           ( VARIANT_FALSE );
@@ -381,7 +381,7 @@ namespace {
                 }
                 throw std::runtime_error { "Failed to parse XML: " + WStringToUtf8String( errStr ) };
             }
-            throw std::runtime_error { std::format( "Failed to parse XML into DOM: error {:#010x}", hr ) };
+            throw std::runtime_error { std::format( "Failed to parse XML into DOM: error 0x{:08X}", hr ) };
         }
 
         return pDoc;
@@ -393,13 +393,13 @@ namespace {
         IXMLDOMElementPtr feedElement;
         hr = doc->get_documentElement( &feedElement );
         if ( FAILED( hr ) ) {
-            throw std::runtime_error { std::format( "Failed to get XML document element: error {:#010x}", hr ) };
+            throw std::runtime_error { std::format( "Failed to get XML document element: error 0x{:08X}", hr ) };
         }
 
         IXMLDOMNodePtr updatedNode;
         hr = feedElement->selectSingleNode( _bstr_t { L"atom:updated" }, &updatedNode );
         if ( FAILED( hr ) ) {
-            throw std::runtime_error { std::format( "Finding <updated> node in XML failed: error {:#010x}", hr ) };
+            throw std::runtime_error { std::format( "Finding <updated> node in XML failed: error 0x{:08X}", hr ) };
         }
         if ( !updatedNode ) {
             throw std::runtime_error { "No <updated> node found in XML." };
@@ -414,7 +414,7 @@ int main( ) {
 
     HRESULT hr { CoInitializeEx( nullptr, COINIT_MULTITHREADED ) };
     if ( FAILED( hr ) ) {
-        std::cerr << std::format( "Failed to initialize COM: error {:#010x}\n", hr );
+        std::cerr << std::format( "Failed to initialize COM: error 0x{:08X}\n", hr );
         return 1;
     }
 
