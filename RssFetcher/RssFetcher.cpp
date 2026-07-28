@@ -26,9 +26,12 @@ public:
 // Type aliases
 //================================================
 
-_COM_SMARTPTR_TYPEDEF( IXMLDOMDocument2, __uuidof( IXMLDOMDocument2 ) );
+template<typename T, GUID const* iid = &__uuidof( T )>
+using ComPtr              = _com_ptr_t<_com_IIID<T, iid>>;
 
-using HINTERNETPtr = std::unique_ptr<void, InternetHandleDeleter>;
+using IXMLDOMDocument2Ptr = ComPtr<IXMLDOMDocument2>;
+
+using HINTERNETPtr        = std::unique_ptr<void, InternetHandleDeleter>;
 
 namespace {
 
