@@ -37,7 +37,6 @@ namespace {
     //================================================
 
     std::wstring const RegistryKey   { L"SOFTWARE\\Zive Technology Research\\RssFetcher" };
-    std::wstring const RegistryValue { L"LastModified" };
 
     //================================================
     // Functions
@@ -178,7 +177,7 @@ namespace {
         LSTATUS status;
 
         // First call to determine the required buffer size
-        status = RegGetValueW( HKEY_CURRENT_USER, RegistryKey.c_str( ), RegistryValue.c_str( ), RRF_RT_REG_SZ, nullptr, nullptr, &dataSize );
+        status = RegGetValueW( HKEY_CURRENT_USER, RegistryKey.c_str( ), L"LastModified", RRF_RT_REG_SZ, nullptr, nullptr, &dataSize );
         if ( ( status != ERROR_SUCCESS ) || ( dataSize == 0 ) ) {
             return L"";
         }
@@ -187,7 +186,7 @@ namespace {
         std::wstring result( dataSize / sizeof( wchar_t ), L'\0' );
 
         // Second call to actually retrieve the data
-        status = RegGetValueW( HKEY_CURRENT_USER, RegistryKey.c_str( ), RegistryValue.c_str( ), RRF_RT_REG_SZ, nullptr, &result[0], &dataSize );
+        status = RegGetValueW( HKEY_CURRENT_USER, RegistryKey.c_str( ), L"LastModified", RRF_RT_REG_SZ, nullptr, &result[0], &dataSize );
         if ( status == ERROR_SUCCESS ) {
             if ( !result.empty( ) && ( result.back( ) == L'\0' ) ) {
                 result.pop_back( );
@@ -200,12 +199,12 @@ namespace {
 
     bool SaveLastModified( std::wstring const& lastModified ) {
         if ( lastModified.empty( ) ) {
-            RegDeleteValueW( HKEY_CURRENT_USER, ( RegistryKey + L"\\" + RegistryValue ).c_str( ) );
+            RegDeleteValueW( HKEY_CURRENT_USER, ( RegistryKey + L"\\LastModified" ).c_str( ) );
             return true;
         }
 
         DWORD   dataSize { static_cast<DWORD>( ( lastModified.size( ) + 1 ) * sizeof( wchar_t ) ) };
-        LSTATUS status   { RegSetKeyValueW( HKEY_CURRENT_USER, RegistryKey.c_str( ), RegistryValue.c_str( ), REG_SZ, lastModified.c_str( ), dataSize ) };
+        LSTATUS status   { RegSetKeyValueW( HKEY_CURRENT_USER, RegistryKey.c_str( ), L"LastModified", REG_SZ, lastModified.c_str( ), dataSize ) };
         if ( status != ERROR_SUCCESS ) {
             std::cerr << std::format( "Failed to save Last-Modified value to registry: error {}", status );
             return false;
