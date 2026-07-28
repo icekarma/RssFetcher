@@ -1,6 +1,16 @@
 ﻿#include "pch.h"
 
 //================================================
+// Macros
+//================================================
+
+#if defined _DEBUG
+#define DebugBreak( ) __debugbreak( )
+#else
+#define DebugBreak( )
+#endif
+
+//================================================
 // Data types
 //================================================
 
@@ -48,6 +58,7 @@ namespace {
 #if 0
     std::wstring Utf8StringToWString( std::string const& utf8Str ) {
         if ( utf8Str.empty( ) ) {
+            DebugBreak( );
             return { };
         }
 
@@ -57,6 +68,7 @@ namespace {
         int sizeNeeded { MultiByteToWideChar( CP_UTF8, 0, utf8Str.data( ), static_cast<int>( utf8Str.size( ) ), nullptr, 0 ) };
         lastError = GetLastError( );
         if ( sizeNeeded <= 0 ) {
+            DebugBreak( );
             throw std::runtime_error { std::format( "MultiByteToWideChar failed to calculate string size: error {}", lastError ) };
         }
 
@@ -65,6 +77,7 @@ namespace {
         int convertedLength { MultiByteToWideChar( CP_UTF8, 0, utf8Str.data( ), static_cast<int>( utf8Str.size( ) ), result.data( ), sizeNeeded ) };
         lastError = GetLastError( );
         if ( convertedLength <= 0 ) {
+            DebugBreak( );
             throw std::runtime_error { std::format( "MultiByteToWideChar failed to convert string: error {}", lastError ) };
         }
 
@@ -81,6 +94,7 @@ namespace {
         lastError = GetLastError( );
         if ( !success ) {
             std::cerr << std::format( "SystemTimeToFileTime failed: error {}", lastError );
+            DebugBreak( );
             return false;
         }
 
@@ -90,6 +104,7 @@ namespace {
         lastError = GetLastError( );
         if ( hFile == INVALID_HANDLE_VALUE ) {
             std::cerr << std::format( "Failed to open file to set timestamp: error {}", lastError );
+            DebugBreak( );
             return false;
         }
 
@@ -101,6 +116,7 @@ namespace {
 
         if ( !success ) {
             std::cerr << std::format( "SetFileTime failed: error {}", lastError );
+            DebugBreak( );
             return false;
         }
 
@@ -113,6 +129,7 @@ namespace {
 
         hr = parent->selectSingleNode( _bstr_t { xpath.c_str( ) }, &node );
         if ( FAILED( hr ) || !node ) {
+            DebugBreak( );
             throw std::runtime_error { std::format( "Failed to select node '{}': error 0x{:08X}", WStringToUtf8String( xpath ), hr ) };
         }
         return GetNodeText( node );
@@ -121,6 +138,7 @@ namespace {
 
     std::string WStringToUtf8String( std::wstring const& wstr ) {
         if ( wstr.empty( ) ) {
+            DebugBreak( );
             return { };
         }
 
@@ -130,6 +148,7 @@ namespace {
         int sizeNeeded { WideCharToMultiByte( CP_UTF8, 0, wstr.data( ), static_cast<int>( wstr.size( ) ), nullptr, 0, nullptr, nullptr ) };
         lastError = GetLastError( );
         if ( sizeNeeded <= 0 ) {
+            DebugBreak( );
             throw std::runtime_error { std::format( "WideCharToMultiByte failed to calculate string size: error {}", lastError ) };
         }
 
@@ -139,6 +158,7 @@ namespace {
         int convertedLength { WideCharToMultiByte( CP_UTF8, 0, wstr.data( ), static_cast<int>( wstr.size( ) ), result.data( ), sizeNeeded, nullptr, nullptr ) };
         lastError = GetLastError( );
         if ( convertedLength <= 0 ) {
+            DebugBreak( );
             throw std::runtime_error { std::format( "WideCharToMultiByte failed to convert string: error {}", lastError ) };
         }
 
@@ -147,6 +167,7 @@ namespace {
 
     SYSTEMTIME HttpDateToSystemTime( std::wstring const& httpDate ) {
         if ( httpDate.empty( ) ) {
+            DebugBreak( );
             return { };
         }
 
@@ -158,6 +179,7 @@ namespace {
         success   = WinHttpTimeToSystemTime( httpDate.c_str( ), &sysTime );
         lastError = GetLastError( );
         if ( !success ) {
+            DebugBreak( );
             throw std::runtime_error { std::format( "Failed to parse HTTP date string: error {}", lastError ) };
         }
 
@@ -182,6 +204,7 @@ namespace {
         // First call to determine the required buffer size
         status = RegGetValueW( HKEY_CURRENT_USER, RegistryKey.c_str( ), L"LastModified", RRF_RT_REG_SZ, nullptr, nullptr, &dataSize );
         if ( ( status != ERROR_SUCCESS ) || ( dataSize == 0 ) ) {
+            DebugBreak( );
             return L"";
         }
 
@@ -197,12 +220,14 @@ namespace {
             return result;
         }
 
+        DebugBreak( );
         return L"";
     }
 
     bool SaveLastModified( std::wstring const& lastModified ) {
         if ( lastModified.empty( ) ) {
             RegDeleteValueW( HKEY_CURRENT_USER, ( RegistryKey + L"\\LastModified" ).c_str( ) );
+            DebugBreak( );
             return true;
         }
 
@@ -210,6 +235,7 @@ namespace {
         LSTATUS status   { RegSetKeyValueW( HKEY_CURRENT_USER, RegistryKey.c_str( ), L"LastModified", REG_SZ, lastModified.c_str( ), dataSize ) };
         if ( status != ERROR_SUCCESS ) {
             std::cerr << std::format( "Failed to save Last-Modified value to registry: error {}", status );
+            DebugBreak( );
             return false;
         }
 
@@ -222,6 +248,7 @@ namespace {
         
         hr = node->get_text( &text );
         if ( FAILED( hr ) || !text ) {
+            DebugBreak( );
             throw std::runtime_error { std::format( "Failed to get text for node: error 0x{:08X}", hr ) };
         }
 
@@ -235,6 +262,7 @@ namespace {
         urlComp.dwHostNameLength = ~0UL;
         urlComp.dwUrlPathLength  = ~0UL;
         if ( !WinHttpCrackUrl( url.c_str( ), 0, 0, &urlComp ) ) {
+            DebugBreak( );
             throw std::runtime_error { "Failed to parse URL." };
         }
 
@@ -249,6 +277,7 @@ namespace {
         HINTERNETPtr hSession { WinHttpOpen( L"Zive RSS Fetcher/1.01", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0 ) };
         lastError = GetLastError( );
         if ( !hSession ) {
+            DebugBreak( );
             throw std::runtime_error { "WinHttpOpen failed: error " + std::to_string( lastError ) };
         }
 
@@ -256,6 +285,7 @@ namespace {
         HINTERNETPtr hConnect { WinHttpConnect( hSession.get( ), host.c_str( ), port, 0 ) };
         lastError = GetLastError( );
         if ( !hConnect ) {
+            DebugBreak( );
             throw std::runtime_error { "WinHttpConnect failed: error " + std::to_string( lastError ) };
         }
 
@@ -264,6 +294,7 @@ namespace {
         HINTERNETPtr hRequest { WinHttpOpenRequest( hConnect.get( ), L"GET", path.c_str( ), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags ) };
         lastError = GetLastError( );
         if ( !hRequest ) {
+            DebugBreak( );
             throw std::runtime_error { "WinHttpOpenRequest failed: error " + std::to_string( lastError ) };
         }
 
@@ -272,6 +303,7 @@ namespace {
             success   = WinHttpAddRequestHeaders( hRequest.get( ), std::wstring { L"If-Modified-Since: " + ifModifiedSince + L"\r\n" }.c_str( ), ~0UL, WINHTTP_ADDREQ_FLAG_ADD );
             lastError = GetLastError( );
             if ( !success ) {
+                DebugBreak( );
                 throw std::runtime_error { "WinHttpAddRequestHeaders failed: error " + std::to_string( lastError ) };
             }
         }
@@ -280,6 +312,7 @@ namespace {
         success   = WinHttpSendRequest( hRequest.get( ), WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0 );
         lastError = GetLastError( );
         if ( !success ) {
+            DebugBreak( );
             throw std::runtime_error { "Failed to send request: error " + std::to_string( lastError ) };
         }
 
@@ -287,6 +320,7 @@ namespace {
         success   = WinHttpReceiveResponse( hRequest.get( ), nullptr );
         lastError = GetLastError( );
         if ( !success ) {
+            DebugBreak( );
             throw std::runtime_error { "Failed to receive response: error " + std::to_string( lastError ) };
         }
 
@@ -297,6 +331,7 @@ namespace {
         success   = WinHttpQueryHeaders( hRequest.get( ), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &response.statusCode, &dwSize, WINHTTP_NO_HEADER_INDEX );
         lastError = GetLastError( );
         if ( !success ) {
+            DebugBreak( );
             throw std::runtime_error { "Failed to get status code: error " + std::to_string( lastError ) };
         }
 
@@ -311,6 +346,7 @@ namespace {
             success   = WinHttpQueryHeaders( hRequest.get( ), WINHTTP_QUERY_LAST_MODIFIED, WINHTTP_HEADER_NAME_BY_INDEX, buffer.data( ), &cbLastModified, WINHTTP_NO_HEADER_INDEX );
             lastError = GetLastError( );
             if ( !success ) {
+                DebugBreak( );
                 throw std::runtime_error { "Failed to get Last-Modified header: error " + std::to_string( lastError ) };
             }
 
@@ -330,6 +366,7 @@ namespace {
                 success   = WinHttpReadData( hRequest.get( ), chunk.data( ), bytesAvailable, &bytesRead );
                 lastError = GetLastError( );
                 if ( !success ) {
+                    DebugBreak( );
                     throw std::runtime_error { "Failed to read data: error " + std::to_string( lastError ) };
                 }
                 response.body.insert( response.body.end( ), chunk.begin( ), chunk.begin( ) + bytesRead );
@@ -345,6 +382,7 @@ namespace {
     
         hr = CoCreateInstance( __uuidof( DOMDocument60 ), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS( &pDoc ) );
         if ( FAILED( hr ) ) {
+            DebugBreak( );
             throw std::runtime_error { std::format( "Failed to create MSXML DOMDocument60: error 0x{:08X}", hr ) };
         }
 
@@ -358,10 +396,12 @@ namespace {
         {
             IStream* pStream { SHCreateMemStream( xmlData.data( ), static_cast<UINT>( xmlData.size( ) ) ) };
             if ( !pStream ) {
+                DebugBreak( );
                 throw std::runtime_error { "Failed to create memory stream." };
             }
             stream.Attach( pStream );
             if ( !stream ) {
+                DebugBreak( );
                 throw std::runtime_error { "Failed to attach memory stream." };
             }
         }
@@ -381,8 +421,10 @@ namespace {
                 } else {
                     errStr = L"Unknown parse error";
                 }
+                DebugBreak( );
                 throw std::runtime_error { "Failed to parse XML: " + WStringToUtf8String( errStr ) };
             }
+            DebugBreak( );
             throw std::runtime_error { std::format( "Failed to parse XML into DOM: error 0x{:08X}", hr ) };
         }
 
@@ -395,15 +437,18 @@ namespace {
         IXMLDOMElementPtr feedElement;
         hr = doc->get_documentElement( &feedElement );
         if ( FAILED( hr ) ) {
+            DebugBreak( );
             throw std::runtime_error { std::format( "Failed to get XML document element: error 0x{:08X}", hr ) };
         }
 
         IXMLDOMNodePtr updatedNode;
         hr = feedElement->selectSingleNode( _bstr_t { L"atom:updated" }, &updatedNode );
         if ( FAILED( hr ) ) {
+            DebugBreak( );
             throw std::runtime_error { std::format( "Finding <updated> node in XML failed: error 0x{:08X}", hr ) };
         }
         if ( !updatedNode ) {
+            DebugBreak( );
             throw std::runtime_error { "No <updated> node found in XML." };
         }
         std::wcout << L"Feed last updated at " << GetNodeText( updatedNode ) << L"\n";
@@ -417,6 +462,7 @@ int main( ) {
     HRESULT hr { CoInitializeEx( nullptr, COINIT_MULTITHREADED ) };
     if ( FAILED( hr ) ) {
         std::cerr << std::format( "Failed to initialize COM: error 0x{:08X}\n", hr );
+        DebugBreak( );
         return 1;
     }
 
@@ -450,6 +496,7 @@ int main( ) {
             success   = SystemTimeToFileTime( &stTimestamp, &ftTimestamp );
             lastError = GetLastError( );
             if ( !success ) {
+                DebugBreak( );
                 throw std::runtime_error { std::format( "SystemTimeToFileTime failed: error {}", lastError ) };
             }
 
@@ -458,6 +505,7 @@ int main( ) {
             hFile     = CreateFileW( wFileName.c_str( ), FILE_GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr );
             lastError = GetLastError( );
             if ( hFile == INVALID_HANDLE_VALUE ) {
+                DebugBreak( );
                 throw std::runtime_error { std::format( "Failed to open file to set timestamp: error {}", lastError ) };
             }
 
@@ -466,9 +514,11 @@ int main( ) {
             success   = WriteFile( hFile, response.body.data( ), static_cast<DWORD>( response.body.size( ) ), &bytesWritten, nullptr );
             lastError = GetLastError( );
             if ( !success ) {
+                DebugBreak( );
                 throw std::runtime_error { std::format( "WriteFile failed: error {}", lastError ) };
             }
             if ( bytesWritten != response.body.size( ) ) {
+                DebugBreak( );
                 throw std::runtime_error { std::format( "WriteFile wrote {} bytes, expected {}", bytesWritten, response.body.size( ) ) };
             }
 
@@ -476,6 +526,7 @@ int main( ) {
             success   = SetFileTime( hFile, nullptr, &ftTimestamp, &ftTimestamp );
             lastError = GetLastError( );
             if ( !success ) {
+                DebugBreak( );
                 std::cerr << std::format( "Couldn't set file time: error {}", lastError );
             }
 
@@ -490,11 +541,13 @@ int main( ) {
         } else if ( response.statusCode == 304 ) {
             std::cout << "Feed not modified since last fetch.\n";
         } else {
+            DebugBreak( );
             std::cerr << std::format( "Failed to fetch feed: HTTP status code {}\n", response.statusCode );
             exitCode = 1;
         }
     }
     catch ( std::exception const& e ) {
+        DebugBreak( );
         std::cerr << "Error: " << e.what( ) << "\n";
         exitCode = 1;
     }
