@@ -49,13 +49,13 @@ namespace {
     // Constants
     //================================================
 
-    std::wstring const RegistryKey   { L"SOFTWARE\\Zive Technology Research\\RssFetcher" };
+    wchar_t const* RegistryKey { L"SOFTWARE\\Zive Technology Research\\RssFetcher" };
 
     //================================================
     // Functions
     //================================================
 
-#if 0
+    [[maybe_unused]]
     std::wstring Utf8StringToWString( std::string const& utf8Str ) {
         if ( utf8Str.empty( ) ) {
             DebugBreak( );
@@ -73,6 +73,7 @@ namespace {
         }
 
         std::wstring result( static_cast<size_t>( sizeNeeded ), '\0' );
+
         SetLastError( ERROR_SUCCESS );
         int convertedLength { MultiByteToWideChar( CP_UTF8, 0, utf8Str.data( ), static_cast<int>( utf8Str.size( ) ), result.data( ), sizeNeeded ) };
         lastError = GetLastError( );
@@ -83,58 +84,6 @@ namespace {
 
         return result;
     }
-
-    bool SetFileLastModifiedTime( std::wstring const& filePath, SYSTEMTIME const& sysTime ) {
-        BOOL success;
-        DWORD lastError;
-
-        FILETIME ft;
-        SetLastError( ERROR_SUCCESS );
-        success   = SystemTimeToFileTime( &sysTime, &ft );
-        lastError = GetLastError( );
-        if ( !success ) {
-            std::cerr << std::format( "SystemTimeToFileTime failed: error {}", lastError );
-            DebugBreak( );
-            return false;
-        }
-
-        HANDLE hFile;
-        SetLastError( ERROR_SUCCESS );
-        hFile     = CreateFileW( filePath.c_str( ), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr );
-        lastError = GetLastError( );
-        if ( hFile == INVALID_HANDLE_VALUE ) {
-            std::cerr << std::format( "Failed to open file to set timestamp: error {}", lastError );
-            DebugBreak( );
-            return false;
-        }
-
-        SetLastError( ERROR_SUCCESS );
-        success   = SetFileTime( hFile, &ft, &ft, &ft );
-        lastError = GetLastError( );
-
-        CloseHandle( hFile );
-
-        if ( !success ) {
-            std::cerr << std::format( "SetFileTime failed: error {}", lastError );
-            DebugBreak( );
-            return false;
-        }
-
-        return true;
-    }
-
-    std::wstring GetNodeText( IXMLDOMNode* parent, std::wstring const& xpath ) {
-        IXMLDOMNodePtr node;
-        HRESULT hr;
-
-        hr = parent->selectSingleNode( _bstr_t { xpath.c_str( ) }, &node );
-        if ( FAILED( hr ) || !node ) {
-            DebugBreak( );
-            throw std::runtime_error { std::format( "Failed to select node '{}': error 0x{:08X}", WStringToUtf8String( xpath ), hr ) };
-        }
-        return GetNodeText( node );
-    }
-#endif // 0
 
     std::string WStringToUtf8String( std::wstring const& wstr ) {
         if ( wstr.empty( ) ) {
@@ -172,8 +121,8 @@ namespace {
         }
 
         SYSTEMTIME sysTime;
-        BOOL success;
-        DWORD lastError;
+        BOOL       success;
+        DWORD      lastError;
 
         SetLastError( ERROR_SUCCESS );
         success   = WinHttpTimeToSystemTime( httpDate.c_str( ), &sysTime );
@@ -198,21 +147,17 @@ namespace {
     }
 
     std::wstring GetLastModified( ) {
-        DWORD dataSize { };
         LSTATUS status;
+        DWORD   dataSize { };
 
-        // First call to determine the required buffer size
-        status = RegGetValueW( HKEY_CURRENT_USER, RegistryKey.c_str( ), L"LastModified", RRF_RT_REG_SZ, nullptr, nullptr, &dataSize );
+        status = RegGetValueW( HKEY_CURRENT_USER, RegistryKey, L"LastModified", RRF_RT_REG_SZ, nullptr, nullptr, &dataSize );
         if ( ( status != ERROR_SUCCESS ) || ( dataSize == 0 ) ) {
             DebugBreak( );
             return L"";
         }
 
-        // Allocate string space (dataSize is in bytes, resize takes character count)
         std::wstring result( dataSize / sizeof( wchar_t ), L'\0' );
-
-        // Second call to actually retrieve the data
-        status = RegGetValueW( HKEY_CURRENT_USER, RegistryKey.c_str( ), L"LastModified", RRF_RT_REG_SZ, nullptr, &result[0], &dataSize );
+        status = RegGetValueW( HKEY_CURRENT_USER, RegistryKey, L"LastModified", RRF_RT_REG_SZ, nullptr, &result[0], &dataSize );
         if ( status == ERROR_SUCCESS ) {
             if ( !result.empty( ) && ( result.back( ) == L'\0' ) ) {
                 result.pop_back( );
@@ -226,13 +171,13 @@ namespace {
 
     bool SaveLastModified( std::wstring const& lastModified ) {
         if ( lastModified.empty( ) ) {
-            RegDeleteValueW( HKEY_CURRENT_USER, ( RegistryKey + L"\\LastModified" ).c_str( ) );
+            RegDeleteValueW( HKEY_CURRENT_USER, ( std::wstring { RegistryKey } + L"\\LastModified" ).c_str( ) );
             DebugBreak( );
             return true;
         }
 
         DWORD   dataSize { static_cast<DWORD>( ( lastModified.size( ) + 1 ) * sizeof( wchar_t ) ) };
-        LSTATUS status   { RegSetKeyValueW( HKEY_CURRENT_USER, RegistryKey.c_str( ), L"LastModified", REG_SZ, lastModified.c_str( ), dataSize ) };
+        LSTATUS status   { RegSetKeyValueW( HKEY_CURRENT_USER, RegistryKey, L"LastModified", REG_SZ, lastModified.c_str( ), dataSize ) };
         if ( status != ERROR_SUCCESS ) {
             std::cerr << std::format( "Failed to save Last-Modified value to registry: error {}", status );
             DebugBreak( );
@@ -242,19 +187,36 @@ namespace {
         return true;
     }
 
-    std::wstring GetNodeText( IXMLDOMNode* node ) {
+    std::wstring GetNodeText( IXMLDOMNodePtr const& node ) {
         BSTR text;
-        HRESULT hr;
-        
-        hr = node->get_text( &text );
-        if ( FAILED( hr ) || !text ) {
+        HRESULT hr { node->get_text( &text ) };
+        if ( FAILED( hr ) ) {
             DebugBreak( );
             throw std::runtime_error { std::format( "Failed to get text for node: error 0x{:08X}", hr ) };
+        }
+        if ( !text ) {
+            return { };
         }
 
         std::wstring result( text, SysStringLen( text ) );
         SysFreeString( text );
         return result;
+    }
+
+    [[maybe_unused]]
+    std::wstring GetNodeText( IXMLDOMNodePtr const& parent, std::wstring const& xpath ) {
+        IXMLDOMNodePtr node;
+        HRESULT hr { parent->selectSingleNode( _bstr_t { xpath.c_str( ) }, &node ) };
+        if ( FAILED( hr ) ) {
+            DebugBreak( );
+            throw std::runtime_error { std::format( "Failed to select node '{}': error 0x{:08X}", WStringToUtf8String( xpath ), hr ) };
+        }
+        if ( !node ) {
+            DebugBreak( );
+            throw std::runtime_error { std::format( "Node '{}' not found.", WStringToUtf8String( xpath ) ) };
+        }
+
+        return GetNodeText( node );
     }
 
     HttpResponse DownloadRssFeed( std::wstring const& url, std::wstring const& ifModifiedSince = { } ) {
