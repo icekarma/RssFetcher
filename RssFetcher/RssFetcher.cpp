@@ -171,8 +171,7 @@ namespace {
 
     bool SaveLastModified( std::wstring const& lastModified ) {
         if ( lastModified.empty( ) ) {
-            RegDeleteValueW( HKEY_CURRENT_USER, ( std::wstring { RegistryKey } + L"\\LastModified" ).c_str( ) );
-            DebugBreak( );
+            RegDeleteKeyValueW( HKEY_CURRENT_USER, RegistryKey, L"LastModified" );
             return true;
         }
 
