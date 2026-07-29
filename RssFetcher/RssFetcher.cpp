@@ -158,15 +158,15 @@ namespace {
 
         std::wstring result( dataSize / sizeof( wchar_t ), L'\0' );
         status = RegGetValueW( HKEY_CURRENT_USER, RegistryKey, L"LastModified", RRF_RT_REG_SZ, nullptr, &result[0], &dataSize );
-        if ( status == ERROR_SUCCESS ) {
-            if ( !result.empty( ) && ( result.back( ) == L'\0' ) ) {
-                result.pop_back( );
-            }
-            return result;
+        if ( status != ERROR_SUCCESS ) {
+            DebugBreak( );
+            return L"";
         }
 
-        DebugBreak( );
-        return L"";
+        if ( !result.empty( ) && ( result.back( ) == L'\0' ) ) {
+            result.pop_back( );
+        }
+        return result;
     }
 
     bool SaveLastModified( std::wstring const& lastModified ) {
