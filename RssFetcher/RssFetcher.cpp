@@ -20,6 +20,18 @@ struct HttpResponse {
     DWORD             statusCode   { };
 };
 
+class HandleDeleter {
+
+public:
+
+    void operator()( HANDLE h ) const {
+        if ( h && h != INVALID_HANDLE_VALUE ) {
+            CloseHandle( h );
+        }
+    }
+
+};
+
 class InternetHandleDeleter {
 
 public:
@@ -41,6 +53,7 @@ using ComPtr              = _com_ptr_t<_com_IIID<T, iid>>;
 
 using IXMLDOMDocument2Ptr = ComPtr<IXMLDOMDocument2>;
 
+using HANDLEPtr           = std::unique_ptr<void,         HandleDeleter>;
 using HINTERNETPtr        = std::unique_ptr<void, InternetHandleDeleter>;
 
 namespace {
@@ -461,18 +474,17 @@ int main( ) {
                 throw std::runtime_error { std::format( "SystemTimeToFileTime failed: error {}", lastError ) };
             }
 
-            HANDLE hFile { };
             SetLastError( ERROR_SUCCESS );
-            hFile     = CreateFileW( wFileName.c_str( ), FILE_GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr );
+            HANDLEPtr hFile { CreateFileW( wFileName.c_str( ), FILE_GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr ) };
             lastError = GetLastError( );
-            if ( hFile == INVALID_HANDLE_VALUE ) {
+            if ( hFile.get( ) == INVALID_HANDLE_VALUE ) {
                 DebugBreak( );
                 throw std::runtime_error { std::format( "Failed to open file to set timestamp: error {}", lastError ) };
             }
 
             DWORD bytesWritten;
             SetLastError( ERROR_SUCCESS );
-            success   = WriteFile( hFile, response.body.data( ), static_cast<DWORD>( response.body.size( ) ), &bytesWritten, nullptr );
+            success   = WriteFile( hFile.get( ), response.body.data( ), static_cast<DWORD>( response.body.size( ) ), &bytesWritten, nullptr );
             lastError = GetLastError( );
             if ( !success ) {
                 DebugBreak( );
@@ -484,14 +496,12 @@ int main( ) {
             }
 
             SetLastError( ERROR_SUCCESS );
-            success   = SetFileTime( hFile, nullptr, &ftTimestamp, &ftTimestamp );
+            success   = SetFileTime( hFile.get( ), nullptr, &ftTimestamp, &ftTimestamp );
             lastError = GetLastError( );
             if ( !success ) {
                 DebugBreak( );
                 std::cerr << std::format( "Couldn't set file time: error {}", lastError );
             }
-
-            CloseHandle( hFile );
 
             IXMLDOMDocument2Ptr doc { ParseRssXmlDOM( response.body ) };
             if ( doc ) {
