@@ -10,7 +10,7 @@ class HandleDeleter {
 
 public:
 
-    void operator()( HANDLE h ) const {
+    void operator( )( HANDLE h ) const {
         if ( h && h != INVALID_HANDLE_VALUE ) {
             CloseHandle( h );
         }
