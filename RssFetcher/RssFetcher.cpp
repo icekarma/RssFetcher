@@ -185,6 +185,13 @@ namespace {
         return GetNodeText( node );
     }
 
+    [[maybe_unused]]
+    std::wstring GetOptionalNodeText( IXMLDOMNodePtr const& parent, std::wstring const& xpath ) {
+        IXMLDOMNodePtr node;
+        HRESULT hr { parent->selectSingleNode( _bstr_t { xpath.c_str( ) }, &node ) };
+        return ( SUCCEEDED( hr ) && node ) ? GetNodeText( node ) : std::wstring { };
+    }
+
     HttpResponse DownloadRssFeed( std::wstring const& url, std::wstring const& ifModifiedSince = { } ) {
         URL_COMPONENTS urlComp { sizeof( urlComp ), };
         urlComp.dwHostNameLength = ~0UL;
