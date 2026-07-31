@@ -32,3 +32,26 @@ using std::min;
 #include <winhttp.h>
 
 #pragma warning( pop )
+
+#include "sqlite3.h"
+
+#include "Deleters.h"
+
+//================================================
+// Macros
+//================================================
+
+#if defined _DEBUG
+#define DebugBreak( ) __debugbreak( )
+#else
+#define DebugBreak( )
+#endif
+
+//================================================
+// Type aliases
+//================================================
+
+template<typename T, GUID const* iid = &__uuidof( T )>
+using ComPtr              = _com_ptr_t<_com_IIID<T, iid>>;
+
+using IXMLDOMDocument2Ptr = ComPtr<IXMLDOMDocument2>;

@@ -1,62 +1,16 @@
 ﻿#include "pch.h"
 
-//================================================
-// Macros
-//================================================
-
-#if defined _DEBUG
-#define DebugBreak( ) __debugbreak( )
-#else
-#define DebugBreak( )
-#endif
-
-//================================================
-// Data types
-//================================================
-
-struct HttpResponse {
-    std::wstring      lastModified;
-    std::vector<BYTE> body;
-    DWORD             statusCode   { };
-};
-
-class HandleDeleter {
-
-public:
-
-    void operator()( HANDLE h ) const {
-        if ( h && h != INVALID_HANDLE_VALUE ) {
-            CloseHandle( h );
-        }
-    }
-
-};
-
-class InternetHandleDeleter {
-
-public:
-
-    void operator( )( HINTERNET h ) const {
-        if ( h ) {
-            WinHttpCloseHandle( h );
-        }
-    }
-
-};
-
-//================================================
-// Type aliases
-//================================================
-
-template<typename T, GUID const* iid = &__uuidof( T )>
-using ComPtr              = _com_ptr_t<_com_IIID<T, iid>>;
-
-using IXMLDOMDocument2Ptr = ComPtr<IXMLDOMDocument2>;
-
-using HANDLEPtr           = std::unique_ptr<void,         HandleDeleter>;
-using HINTERNETPtr        = std::unique_ptr<void, InternetHandleDeleter>;
-
 namespace {
+
+    //================================================
+    // Data types
+    //================================================
+
+    struct HttpResponse {
+        std::wstring      lastModified;
+        std::vector<BYTE> body;
+        DWORD             statusCode   { };
+    };
 
     //================================================
     // Constants
@@ -405,27 +359,32 @@ namespace {
         return pDoc;
     }
 
-    void ProcessFeedData( IXMLDOMDocument2Ptr const& doc ) {
+    int ProcessFeedData( IXMLDOMDocument2Ptr const& doc ) {
         HRESULT hr;
     
         IXMLDOMElementPtr feedElement;
         hr = doc->get_documentElement( &feedElement );
         if ( FAILED( hr ) ) {
             DebugBreak( );
-            throw std::runtime_error { std::format( "Failed to get XML document element: error 0x{:08X}", hr ) };
+            std::wcerr << std::format( L"Failed to get XML document element: error 0x{:08X}\n", hr );
+            return 1;
         }
 
         IXMLDOMNodePtr updatedNode;
         hr = feedElement->selectSingleNode( _bstr_t { L"atom:updated" }, &updatedNode );
         if ( FAILED( hr ) ) {
             DebugBreak( );
-            throw std::runtime_error { std::format( "Finding <updated> node in XML failed: error 0x{:08X}", hr ) };
+            std::wcerr << std::format( L"Finding <updated> node in XML failed: error 0x{:08X}\n", hr );
+            return 1;
         }
         if ( !updatedNode ) {
             DebugBreak( );
-            throw std::runtime_error { "No <updated> node found in XML." };
+            std::wcerr << L"No <updated> node found in XML.\n";
+            return 1;
         }
         std::wcout << L"Feed last updated at " << GetNodeText( updatedNode ) << L"\n";
+
+        return 0;
     }
 
 }
@@ -465,15 +424,6 @@ int main( ) {
 
             std::wstring wFileName { wchTimeBuf + std::wstring { L".rss" } };
 
-            FILETIME ftTimestamp;
-            SetLastError( ERROR_SUCCESS );
-            success   = SystemTimeToFileTime( &stTimestamp, &ftTimestamp );
-            lastError = GetLastError( );
-            if ( !success ) {
-                DebugBreak( );
-                throw std::runtime_error { std::format( "SystemTimeToFileTime failed: error {}", lastError ) };
-            }
-
             SetLastError( ERROR_SUCCESS );
             HANDLEPtr hFile { CreateFileW( wFileName.c_str( ), FILE_GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr ) };
             lastError = GetLastError( );
@@ -495,17 +445,26 @@ int main( ) {
                 throw std::runtime_error { std::format( "WriteFile wrote {} bytes, expected {}", bytesWritten, response.body.size( ) ) };
             }
 
+            FILETIME ftTimestamp;
             SetLastError( ERROR_SUCCESS );
-            success   = SetFileTime( hFile.get( ), nullptr, &ftTimestamp, &ftTimestamp );
+            success   = SystemTimeToFileTime( &stTimestamp, &ftTimestamp );
             lastError = GetLastError( );
             if ( !success ) {
                 DebugBreak( );
-                std::cerr << std::format( "Couldn't set file time: error {}", lastError );
+                std::cerr << std::format( "Couldn't convert SYSTEMTIME to FILETIME: error {}", lastError );
+            } else {
+                SetLastError( ERROR_SUCCESS );
+                success   = SetFileTime( hFile.get( ), nullptr, &ftTimestamp, &ftTimestamp );
+                lastError = GetLastError( );
+                if ( !success ) {
+                    DebugBreak( );
+                    std::cerr << std::format( "Couldn't set file time: error {}", lastError );
+                }
             }
 
             IXMLDOMDocument2Ptr doc { ParseRssXmlDOM( response.body ) };
             if ( doc ) {
-                ProcessFeedData( doc );
+                exitCode = ProcessFeedData( doc );
             } else {
                 exitCode = 1;
             }
