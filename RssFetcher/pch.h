@@ -1,5 +1,9 @@
 #pragma once
 
+#pragma warning( disable: 4062 ) // C4062: enumerator 'enumerator' in switch of enum 'enum' is not handled
+#pragma warning( disable: 4820 ) // C4820: 'bytes' bytes padding added after data member 'member'
+#pragma warning( disable: 5045 ) // C5045: Compiler will insert Spectre mitigation for memory load if /Qspectre switch specified
+
 #include <cerrno>
 #include <ctime>
 
@@ -13,10 +17,6 @@ using std::max;
 using std::min;
 
 #define NOMINMAX
-
-#pragma warning( disable: 4062 ) // C4062: enumerator 'enumerator' in switch of enum 'enum' is not handled
-#pragma warning( disable: 4820 ) // C4820: 'bytes' bytes padding added after data member 'member'
-#pragma warning( disable: 5045 ) // C5045: Compiler will insert Spectre mitigation for memory load if /Qspectre switch specified
 #pragma warning( push )
 #pragma warning( disable: 4244 ) // C4244: 'conversion': conversion from 'type_1' to 'type_2', possible loss of data
 #pragma warning( disable: 4365 ) // C4365: 'argument': conversion from 'type_1' to 'type_2', signed/unsigned mismatch

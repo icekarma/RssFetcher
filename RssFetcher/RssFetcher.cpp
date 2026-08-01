@@ -1,5 +1,7 @@
 ﻿#include "pch.h"
 
+#undef DEBUG_MODE
+
 #include "Weather.h"
 
 namespace {
@@ -30,7 +32,6 @@ namespace {
     // Functions
     //================================================
 
-    [[maybe_unused]]
     std::wstring Utf8StringToWString( std::string const& utf8Str ) {
         if ( utf8Str.empty( ) ) {
             DebugBreak( );
@@ -89,6 +90,7 @@ namespace {
         return result;
     }
 
+    [[maybe_unused]]
     SYSTEMTIME HttpDateToSystemTime( std::wstring const& httpDate ) {
         if ( httpDate.empty( ) ) {
             DebugBreak( );
@@ -121,6 +123,7 @@ namespace {
         };
     }
 
+    [[maybe_unused]]
     std::wstring GetLastModified( ) {
         LSTATUS status;
         DWORD   dataSize { };
@@ -144,6 +147,7 @@ namespace {
         return result;
     }
 
+    [[maybe_unused]]
     bool SaveLastModified( std::wstring const& lastModified ) {
         if ( lastModified.empty( ) ) {
             RegDeleteKeyValueW( HKEY_CURRENT_USER, RegistryKey, L"LastModified" );
@@ -159,45 +163,6 @@ namespace {
         }
 
         return true;
-    }
-
-    std::wstring GetNodeText( IXMLDOMNodePtr const& node ) {
-        BSTR text;
-        HRESULT hr { node->get_text( &text ) };
-        if ( FAILED( hr ) ) {
-            DebugBreak( );
-            throw std::runtime_error { std::format( "Failed to get text for node: error 0x{:08X}", hr ) };
-        }
-        if ( !text ) {
-            return { };
-        }
-
-        std::wstring result( text, SysStringLen( text ) );
-        SysFreeString( text );
-        return result;
-    }
-
-    [[maybe_unused]]
-    std::wstring GetNodeText( IXMLDOMNodePtr const& parent, std::wstring const& xpath ) {
-        IXMLDOMNodePtr node;
-        HRESULT hr { parent->selectSingleNode( _bstr_t { xpath.c_str( ) }, &node ) };
-        if ( FAILED( hr ) ) {
-            DebugBreak( );
-            throw std::runtime_error { std::format( "Failed to select node '{}': error 0x{:08X}", WStringToUtf8String( xpath ), hr ) };
-        }
-        if ( !node ) {
-            DebugBreak( );
-            throw std::runtime_error { std::format( "Node '{}' not found.", WStringToUtf8String( xpath ) ) };
-        }
-
-        return GetNodeText( node );
-    }
-
-    [[maybe_unused]]
-    std::wstring GetOptionalNodeText( IXMLDOMNodePtr const& parent, std::wstring const& xpath ) {
-        IXMLDOMNodePtr node;
-        HRESULT hr { parent->selectSingleNode( _bstr_t { xpath.c_str( ) }, &node ) };
-        return ( SUCCEEDED( hr ) && node ) ? GetNodeText( node ) : std::wstring { };
     }
 
     HttpResponse DownloadRssFeed( std::wstring const& url, std::wstring const& ifModifiedSince = { } ) {
@@ -374,38 +339,145 @@ namespace {
         return pDoc;
     }
 
-    bool ProcessFeedData( IXMLDOMDocument2Ptr const& doc ) {
-        HRESULT hr;
+}
 
-        IXMLDOMElementPtr feedElement;
-        hr = doc->get_documentElement( &feedElement );
-        if ( FAILED( hr ) ) {
-            DebugBreak( );
-            std::wcerr << std::format( L"Failed to get XML document element: error 0x{:08X}\n", hr );
-            return false;
-        }
+IXMLDOMNodePtr GetNode( IXMLDOMNodePtr const& parent, std::wstring const& xpath ) {
+    IXMLDOMNodePtr node;
+    HRESULT hr { parent->selectSingleNode( _bstr_t { xpath.c_str( ) }, &node ) };
+    if ( FAILED( hr ) ) {
+        DebugBreak( );
+        throw std::runtime_error { std::format( "Failed to select node '{}': error 0x{:08X}", WStringToUtf8String( xpath ), hr ) };
+    }
+    return node;
+}
 
-        IXMLDOMNodePtr feedNode;
-        feedNode = feedElement;
-        if ( !feedNode ) {
-            DebugBreak( );
-            std::wcerr << L"Failed to get feed node from document element.\n";
-            return false;
-        }
-
-        try {
-            pWeatherFeed = new WeatherFeed { feedNode };
-            std::wcout << L"Feed last updated at " << pWeatherFeed->updated << L"\n";
-        }
-        catch ( std::exception const& e ) {
-            DebugBreak( );
-            std::wcerr << L"Error processing weather feed: " << Utf8StringToWString( e.what( ) ) << L"\n";
-            return false;
-        }
-
-        return true;
+std::wstring GetNodeText( IXMLDOMNodePtr const& node ) {
+    BSTR text;
+    HRESULT hr { node->get_text( &text ) };
+    if ( FAILED( hr ) ) {
+        DebugBreak( );
+        throw std::runtime_error { std::format( "Failed to get text for node: error 0x{:08X}", hr ) };
+    }
+    if ( !text ) {
+        return { };
     }
 
+    std::wstring result( text, SysStringLen( text ) );
+    SysFreeString( text );
+    return result;
+}
+
+std::wstring GetNodeText( IXMLDOMNodePtr const& parent, std::wstring const& xpath ) {
+    IXMLDOMNodePtr node { GetNode( parent, xpath ) };
+    if ( !node ) {
+        DebugBreak( );
+        throw std::runtime_error { std::format( "Node '{}' not found.", WStringToUtf8String( xpath ) ) };
+    }
+
+    return GetNodeText( node );
+}
+
+std::wstring GetOptionalNodeText( IXMLDOMNodePtr const& parent, std::wstring const& xpath ) {
+    if ( !parent ) {
+        return { };
+    }
+
+    IXMLDOMNodePtr node;
+    HRESULT hr { parent->selectSingleNode( _bstr_t { xpath.c_str( ) }, &node ) };
+    return ( SUCCEEDED( hr ) && node ) ? GetNodeText( node ) : std::wstring { };
+}
+
+bool ProcessFeedData( IXMLDOMDocument2Ptr const& doc ) {
+    HRESULT hr;
+
+    IXMLDOMElementPtr feedElement;
+    hr = doc->get_documentElement( &feedElement );
+    if ( FAILED( hr ) ) {
+        DebugBreak( );
+        std::wcerr << std::format( L"Failed to get XML document element: error 0x{:08X}\n", hr );
+        return false;
+    }
+
+    IXMLDOMNodePtr feedNode { feedElement };
+    if ( !feedNode ) {
+        DebugBreak( );
+        std::wcerr << L"Failed to get feed node from document element.\n";
+        return false;
+    }
+
+    try {
+        pWeatherFeed = new WeatherFeed { feedNode };
+        std::wcout << L"Feed last updated at " << pWeatherFeed->updated << L"\n";
+    }
+    catch ( std::exception const& e ) {
+        DebugBreak( );
+        std::wcerr << L"Error processing weather feed: " << Utf8StringToWString( e.what( ) ) << L"\n";
+        return false;
+    }
+
+    return true;
+}
+
+std::vector<Warning> GetWarnings( IXMLDOMNodePtr const& parent ) {
+    std::vector<Warning> warnings;
+
+    IXMLDOMNodeListPtr nodeList;
+    HRESULT hr { parent->selectNodes( _bstr_t { L"atom:entry[atom:category[@term=\"Warnings and Watches\"]]" }, &nodeList ) };
+    if ( FAILED( hr ) ) {
+        DebugBreak( );
+        throw std::runtime_error { std::format( "Failed to select watches and warnings nodes: error 0x{:08X}", hr ) };
+    }
+
+    long length { };
+    hr = nodeList->get_length( &length );
+    if ( FAILED( hr ) ) {
+        DebugBreak( );
+        throw std::runtime_error { std::format( "Failed to get watches and warnings node list length: error 0x{:08X}", hr ) };
+    }
+    for ( long i { }; i < length; ++i ) {
+        IXMLDOMNodePtr node;
+        hr = nodeList->get_item( i, &node );
+        if ( FAILED( hr ) || !node ) {
+            DebugBreak( );
+            throw std::runtime_error { std::format( "Failed to get watches and warnings node at index {}: error 0x{:08X}", i, hr ) };
+        }
+        warnings.emplace_back( Warning { node } );
+    }
+
+    if ( ( warnings.size( ) == 1 ) && ( warnings.front( ).summary.find( L"No watches or warnings in effect" ) != std::wstring::npos ) ) {
+        warnings.clear( );
+    }
+
+    return warnings;
+}
+
+std::vector<Forecast> GetForecasts( IXMLDOMNodePtr const& parent ) {
+    std::vector<Forecast> forecasts;
+
+    IXMLDOMNodeListPtr nodeList;
+    HRESULT hr { parent->selectNodes( _bstr_t { L"atom:entry[atom:category[@term=\"Weather Forecasts\"]]" }, &nodeList ) };
+    if ( FAILED( hr ) ) {
+        DebugBreak( );
+        throw std::runtime_error { std::format( "Failed to select weather forecast nodes: error 0x{:08X}", hr ) };
+    }
+
+    long length { };
+    hr = nodeList->get_length( &length );
+    if ( FAILED( hr ) ) {
+        DebugBreak( );
+        throw std::runtime_error { std::format( "Failed to get weather forecast node list length: error 0x{:08X}", hr ) };
+    }
+    for ( long i { }; i < length; ++i ) {
+        IXMLDOMNodePtr node;
+        hr = nodeList->get_item( i, &node );
+        if ( FAILED( hr ) || !node ) {
+            DebugBreak( );
+            throw std::runtime_error { std::format( "Failed to get weather forecast node at index {}: error 0x{:08X}", i, hr ) };
+        }
+        forecasts.emplace_back( Forecast { node } );
+    }
+
+    return forecasts;
 }
 
 int main( ) {
@@ -420,10 +492,15 @@ int main( ) {
 
     int exitCode { };
     try {
+#if defined DEBUG_MODE
+        std::wstring lastModified { };
+#else // !defined DEBUG_MODE
         std::wstring lastModified { GetLastModified( ) };
+#endif // defined DEBUG_MODE
         HttpResponse response     { DownloadRssFeed( L"https://weather.gc.ca/rss/weather/49.174_-122.828_e.xml", lastModified ) };
 
         if ( response.statusCode == 200 ) {
+#if !defined DEBUG_MODE
             DWORD lastError;
             BOOL  success;
 
@@ -480,13 +557,10 @@ int main( ) {
                     std::cerr << std::format( "Couldn't set file time: error {}", lastError );
                 }
             }
+#endif // !defined DEBUG_MODE
 
             IXMLDOMDocument2Ptr doc { ParseRssXmlDOM( response.body ) };
-            if ( doc ) {
-                exitCode = ProcessFeedData( doc );
-            } else {
-                exitCode = 1;
-            }
+            exitCode = doc ? ( ProcessFeedData( doc ) ? 0 : 1 ) : 1;
         } else if ( response.statusCode == 304 ) {
             std::cout << "Feed not modified since last fetch.\n";
         } else {
