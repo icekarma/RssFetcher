@@ -1,5 +1,7 @@
 ﻿#include "pch.h"
 
+#include "Weather.h"
+
 namespace {
 
     //================================================
@@ -17,6 +19,12 @@ namespace {
     //================================================
 
     wchar_t const* RegistryKey { L"SOFTWARE\\Zive Technology Research\\RssFetcher" };
+
+    //================================================
+    // Globals
+    //================================================
+
+    WeatherFeed* pWeatherFeed;
 
     //================================================
     // Functions
@@ -366,32 +374,36 @@ namespace {
         return pDoc;
     }
 
-    int ProcessFeedData( IXMLDOMDocument2Ptr const& doc ) {
+    bool ProcessFeedData( IXMLDOMDocument2Ptr const& doc ) {
         HRESULT hr;
-    
+
         IXMLDOMElementPtr feedElement;
         hr = doc->get_documentElement( &feedElement );
         if ( FAILED( hr ) ) {
             DebugBreak( );
             std::wcerr << std::format( L"Failed to get XML document element: error 0x{:08X}\n", hr );
-            return 1;
+            return false;
         }
 
-        IXMLDOMNodePtr updatedNode;
-        hr = feedElement->selectSingleNode( _bstr_t { L"atom:updated" }, &updatedNode );
-        if ( FAILED( hr ) ) {
+        IXMLDOMNodePtr feedNode;
+        feedNode = feedElement;
+        if ( !feedNode ) {
             DebugBreak( );
-            std::wcerr << std::format( L"Finding <updated> node in XML failed: error 0x{:08X}\n", hr );
-            return 1;
+            std::wcerr << L"Failed to get feed node from document element.\n";
+            return false;
         }
-        if ( !updatedNode ) {
-            DebugBreak( );
-            std::wcerr << L"No <updated> node found in XML.\n";
-            return 1;
-        }
-        std::wcout << L"Feed last updated at " << GetNodeText( updatedNode ) << L"\n";
 
-        return 0;
+        try {
+            pWeatherFeed = new WeatherFeed { feedNode };
+            std::wcout << L"Feed last updated at " << pWeatherFeed->updated << L"\n";
+        }
+        catch ( std::exception const& e ) {
+            DebugBreak( );
+            std::wcerr << L"Error processing weather feed: " << Utf8StringToWString( e.what( ) ) << L"\n";
+            return false;
+        }
+
+        return true;
     }
 
 }
@@ -488,6 +500,9 @@ int main( ) {
         std::cerr << "Error: " << e.what( ) << "\n";
         exitCode = 1;
     }
+
+    delete pWeatherFeed;
+    pWeatherFeed = nullptr;
 
     CoUninitialize( );
 
