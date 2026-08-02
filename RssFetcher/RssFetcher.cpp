@@ -166,10 +166,19 @@ namespace {
     }
 
     [[maybe_unused]]
-    bool SaveLastModified( std::wstring const& lastModified ) {
-        if ( lastModified.empty( ) ) {
+    bool SaveLastModified( std::wstring const& lastModified_ ) {
+        if ( lastModified_.empty( ) ) {
             RegDeleteKeyValueW( HKEY_CURRENT_USER, RegistryKeyName, L"LastModified" );
             return true;
+        }
+
+        std::wstring lastModified { lastModified_ };
+        while ( !lastModified.empty( ) ) {
+            if ( iswspace( lastModified.back( ) ) ) {
+                lastModified.resize( lastModified.size( ) - 1 );
+            } else {
+                break;
+            }
         }
 
         DWORD   dataSize { static_cast<DWORD>( ( lastModified.size( ) + 1 ) * sizeof( wchar_t ) ) };
