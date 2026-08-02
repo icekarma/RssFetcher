@@ -201,12 +201,13 @@ namespace {
             throw std::runtime_error { "Failed to parse URL." };
         }
 
-        std::wstring  host      { urlComp.lpszHostName, urlComp.dwHostNameLength };
-        std::wstring  path      { urlComp.lpszUrlPath,  urlComp.dwUrlPathLength  };
-        INTERNET_PORT port      { urlComp.nPort };
-        bool          isHttps   { urlComp.nScheme == INTERNET_SCHEME_HTTPS };
-        DWORD         lastError;
-        BOOL          success;
+        std::wstring  host    { urlComp.lpszHostName, urlComp.dwHostNameLength };
+        std::wstring  path    { urlComp.lpszUrlPath,  urlComp.dwUrlPathLength  };
+        INTERNET_PORT port    { urlComp.nPort                                  };
+        bool          isHttps { urlComp.nScheme == INTERNET_SCHEME_HTTPS       };
+
+        DWORD lastError;
+        BOOL  success;
 
         SetLastError( ERROR_SUCCESS );
         HINTERNETPtr hSession { WinHttpOpen( L"Zive RSS Fetcher/1.01", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0 ) };
