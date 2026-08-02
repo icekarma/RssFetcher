@@ -7,10 +7,12 @@
 #include <cerrno>
 #include <ctime>
 
+#include <chrono>
 #include <format>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 using std::max;
@@ -55,3 +57,9 @@ template<typename T, GUID const* iid = &__uuidof( T )>
 using ComPtr              = _com_ptr_t<_com_IIID<T, iid>>;
 
 using IXMLDOMDocument2Ptr = ComPtr<IXMLDOMDocument2>;
+
+//================================================
+// External declarations
+//================================================
+
+extern std::unordered_map<std::wstring, std::chrono::weekday> const DayOfWeekMap;

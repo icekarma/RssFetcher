@@ -2,7 +2,23 @@
 
 #undef DEBUG_MODE
 
+#include "Deleters.h"
 #include "Weather.h"
+#include "Database.h"
+
+//================================================
+// Global constants
+//================================================
+
+std::unordered_map<std::wstring, std::chrono::weekday> const DayOfWeekMap {
+    { L"Sunday",    std::chrono::Sunday    },
+    { L"Monday",    std::chrono::Monday    },
+    { L"Tuesday",   std::chrono::Tuesday   },
+    { L"Wednesday", std::chrono::Wednesday },
+    { L"Thursday",  std::chrono::Thursday  },
+    { L"Friday",    std::chrono::Friday    },
+    { L"Saturday",  std::chrono::Saturday  }
+};
 
 namespace {
 
@@ -21,6 +37,7 @@ namespace {
     //================================================
 
     wchar_t const* RegistryKeyName  { L"SOFTWARE\\Zive Technology Research\\RssFetcher" };
+    wchar_t const* DatabaseFileName { L"F:\\IceKarma\\Weather\\weather_data.sqlite"     };
 
     //================================================
     // Globals
@@ -560,7 +577,19 @@ int main( ) {
 #endif // !defined DEBUG_MODE
 
             IXMLDOMDocument2Ptr doc { ParseRssXmlDOM( response.body ) };
-            exitCode = doc ? ( ProcessFeedData( doc ) ? 0 : 1 ) : 1;
+            if ( doc && ProcessFeedData( doc ) && pWeatherFeed ) {
+                try {
+                    Sqlite3Ptr db { InitializeDatabase( DatabaseFileName ) };
+                    SaveWeatherFeedToDatabase( db, pWeatherFeed );
+                    exitCode = 0;
+                } catch ( std::exception const& e ) {
+                    DebugBreak( );
+                    std::cerr << "Database error: " << e.what( ) << "\n";
+                    exitCode = 1;
+                }
+            } else {
+                exitCode = 1;
+            }
         } else if ( response.statusCode == 304 ) {
             std::cout << "Feed not modified since last fetch.\n";
         } else {
