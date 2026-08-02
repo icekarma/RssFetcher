@@ -356,6 +356,68 @@ namespace {
         return pDoc;
     }
 
+    __pragma( warning( suppress: 4100 ) )
+    void SaveRssToFile( HttpResponse const& response ) {
+#if !defined DEBUG_MODE
+        DWORD lastError;
+        BOOL  success;
+
+        SYSTEMTIME stTimestamp;
+        if ( !response.lastModified.empty( ) ) {
+            SaveLastModified( response.lastModified );
+            stTimestamp = HttpDateToSystemTime( response.lastModified );
+        } else {
+            std::cerr << "Warning: No Last-Modified: header in response. Using current time for filename.\n";
+            GetSystemTime( &stTimestamp );
+        }
+
+        tm tmTimestamp { SystemTimeToTm( stTimestamp ) };
+
+        wchar_t wchTimeBuf[35] { };
+        std::wcsftime( wchTimeBuf, _countof( wchTimeBuf ), L"%Y\\%m\\%d\\%Y-%m-%dT%H-%M-%S.rss", &tmTimestamp );
+
+        std::wstring wFileName { wchTimeBuf };
+
+        SetLastError( ERROR_SUCCESS );
+        HANDLEPtr hFile { CreateFileW( wFileName.c_str( ), FILE_GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr ) };
+        lastError = GetLastError( );
+        if ( hFile.get( ) == INVALID_HANDLE_VALUE ) {
+            DebugBreak( );
+            throw std::runtime_error { std::format( "Failed to open file to set timestamp: error {}", lastError ) };
+        }
+
+        DWORD bytesWritten;
+        SetLastError( ERROR_SUCCESS );
+        success   = WriteFile( hFile.get( ), response.body.data( ), static_cast<DWORD>( response.body.size( ) ), &bytesWritten, nullptr );
+        lastError = GetLastError( );
+        if ( !success ) {
+            DebugBreak( );
+            throw std::runtime_error { std::format( "WriteFile failed: error {}", lastError ) };
+        }
+        if ( bytesWritten != response.body.size( ) ) {
+            DebugBreak( );
+            throw std::runtime_error { std::format( "WriteFile wrote {} bytes, expected {}", bytesWritten, response.body.size( ) ) };
+        }
+
+        FILETIME ftTimestamp;
+        SetLastError( ERROR_SUCCESS );
+        success   = SystemTimeToFileTime( &stTimestamp, &ftTimestamp );
+        lastError = GetLastError( );
+        if ( !success ) {
+            DebugBreak( );
+            std::cerr << std::format( "Couldn't convert SYSTEMTIME to FILETIME: error {}", lastError );
+        } else {
+            SetLastError( ERROR_SUCCESS );
+            success   = SetFileTime( hFile.get( ), nullptr, &ftTimestamp, &ftTimestamp );
+            lastError = GetLastError( );
+            if ( !success ) {
+                DebugBreak( );
+                std::cerr << std::format( "Couldn't set file time: error {}", lastError );
+            }
+        }
+#endif // defined DEBUG_MODE
+    }
+
 }
 
 IXMLDOMNodePtr GetNode( IXMLDOMNodePtr const& parent, std::wstring const& xpath ) {
@@ -517,64 +579,7 @@ int main( ) {
         HttpResponse response     { DownloadRssFeed( L"https://weather.gc.ca/rss/weather/49.174_-122.828_e.xml", lastModified ) };
 
         if ( response.statusCode == 200 ) {
-#if !defined DEBUG_MODE
-            DWORD lastError;
-            BOOL  success;
-
-            SYSTEMTIME stTimestamp;
-            if ( !response.lastModified.empty( ) ) {
-                SaveLastModified( response.lastModified );
-                stTimestamp = HttpDateToSystemTime( response.lastModified );
-            } else {
-                std::cerr << "Warning: No Last-Modified: header in response. Using current time for filename.\n";
-                GetSystemTime( &stTimestamp );
-            }
-
-            tm tmTimestamp { SystemTimeToTm( stTimestamp ) };
-
-            wchar_t wchTimeBuf[21] { };
-            std::wcsftime( wchTimeBuf, _countof( wchTimeBuf ), L"%Y-%m-%dT%H-%M-%S", &tmTimestamp );
-
-            std::wstring wFileName { wchTimeBuf + std::wstring { L".rss" } };
-
-            SetLastError( ERROR_SUCCESS );
-            HANDLEPtr hFile { CreateFileW( wFileName.c_str( ), FILE_GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr ) };
-            lastError = GetLastError( );
-            if ( hFile.get( ) == INVALID_HANDLE_VALUE ) {
-                DebugBreak( );
-                throw std::runtime_error { std::format( "Failed to open file to set timestamp: error {}", lastError ) };
-            }
-
-            DWORD bytesWritten;
-            SetLastError( ERROR_SUCCESS );
-            success   = WriteFile( hFile.get( ), response.body.data( ), static_cast<DWORD>( response.body.size( ) ), &bytesWritten, nullptr );
-            lastError = GetLastError( );
-            if ( !success ) {
-                DebugBreak( );
-                throw std::runtime_error { std::format( "WriteFile failed: error {}", lastError ) };
-            }
-            if ( bytesWritten != response.body.size( ) ) {
-                DebugBreak( );
-                throw std::runtime_error { std::format( "WriteFile wrote {} bytes, expected {}", bytesWritten, response.body.size( ) ) };
-            }
-
-            FILETIME ftTimestamp;
-            SetLastError( ERROR_SUCCESS );
-            success   = SystemTimeToFileTime( &stTimestamp, &ftTimestamp );
-            lastError = GetLastError( );
-            if ( !success ) {
-                DebugBreak( );
-                std::cerr << std::format( "Couldn't convert SYSTEMTIME to FILETIME: error {}", lastError );
-            } else {
-                SetLastError( ERROR_SUCCESS );
-                success   = SetFileTime( hFile.get( ), nullptr, &ftTimestamp, &ftTimestamp );
-                lastError = GetLastError( );
-                if ( !success ) {
-                    DebugBreak( );
-                    std::cerr << std::format( "Couldn't set file time: error {}", lastError );
-                }
-            }
-#endif // !defined DEBUG_MODE
+            SaveRssToFile( response );
 
             IXMLDOMDocument2Ptr doc { ParseRssXmlDOM( response.body ) };
             if ( doc && ProcessFeedData( doc ) && pWeatherFeed ) {
