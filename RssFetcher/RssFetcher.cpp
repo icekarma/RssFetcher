@@ -20,7 +20,7 @@ namespace {
     // Constants
     //================================================
 
-    wchar_t const* RegistryKey { L"SOFTWARE\\Zive Technology Research\\RssFetcher" };
+    wchar_t const* RegistryKeyName  { L"SOFTWARE\\Zive Technology Research\\RssFetcher" };
 
     //================================================
     // Globals
@@ -128,14 +128,14 @@ namespace {
         LSTATUS status;
         DWORD   dataSize { };
 
-        status = RegGetValueW( HKEY_CURRENT_USER, RegistryKey, L"LastModified", RRF_RT_REG_SZ, nullptr, nullptr, &dataSize );
+        status = RegGetValueW( HKEY_CURRENT_USER, RegistryKeyName, L"LastModified", RRF_RT_REG_SZ, nullptr, nullptr, &dataSize );
         if ( ( status != ERROR_SUCCESS ) || ( dataSize == 0 ) ) {
             DebugBreak( );
             return L"";
         }
 
         std::wstring result( dataSize / sizeof( wchar_t ), L'\0' );
-        status = RegGetValueW( HKEY_CURRENT_USER, RegistryKey, L"LastModified", RRF_RT_REG_SZ, nullptr, &result[0], &dataSize );
+        status = RegGetValueW( HKEY_CURRENT_USER, RegistryKeyName, L"LastModified", RRF_RT_REG_SZ, nullptr, &result[0], &dataSize );
         if ( status != ERROR_SUCCESS ) {
             DebugBreak( );
             return L"";
@@ -150,12 +150,12 @@ namespace {
     [[maybe_unused]]
     bool SaveLastModified( std::wstring const& lastModified ) {
         if ( lastModified.empty( ) ) {
-            RegDeleteKeyValueW( HKEY_CURRENT_USER, RegistryKey, L"LastModified" );
+            RegDeleteKeyValueW( HKEY_CURRENT_USER, RegistryKeyName, L"LastModified" );
             return true;
         }
 
         DWORD   dataSize { static_cast<DWORD>( ( lastModified.size( ) + 1 ) * sizeof( wchar_t ) ) };
-        LSTATUS status   { RegSetKeyValueW( HKEY_CURRENT_USER, RegistryKey, L"LastModified", REG_SZ, lastModified.c_str( ), dataSize ) };
+        LSTATUS status   { RegSetKeyValueW( HKEY_CURRENT_USER, RegistryKeyName, L"LastModified", REG_SZ, lastModified.c_str( ), dataSize ) };
         if ( status != ERROR_SUCCESS ) {
             std::cerr << std::format( "Failed to save Last-Modified value to registry: error {}", status );
             DebugBreak( );
