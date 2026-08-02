@@ -44,7 +44,7 @@ using std::min;
 //================================================
 
 #if defined _DEBUG
-#define DebugBreak( ) __debugbreak( )
+#define DebugBreak( ) do { if ( IsDebuggerPresent( ) ) { __debugbreak( ); } } while ( 0 )
 #else
 #define DebugBreak( )
 #endif
