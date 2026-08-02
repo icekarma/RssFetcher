@@ -36,8 +36,9 @@ namespace {
     // Constants
     //================================================
 
-    wchar_t const* RegistryKeyName  { L"SOFTWARE\\Zive Technology Research\\RssFetcher" };
-    wchar_t const* DatabaseFileName { L"F:\\IceKarma\\Weather\\weather_data.sqlite"     };
+    wchar_t const* DatabaseFileName { L"F:\\IceKarma\\Weather\\weather_data.sqlite"              };
+    wchar_t const* FeedUrl          { L"https://weather.gc.ca/rss/weather/49.174_-122.828_e.xml" };
+    wchar_t const* RegistryKeyName  { L"SOFTWARE\\Zive Technology Research\\RssFetcher"          };
 
     //================================================
     // Globals
@@ -576,7 +577,7 @@ int main( ) {
 #else // !defined DEBUG_MODE
         std::wstring lastModified { GetLastModified( ) };
 #endif // defined DEBUG_MODE
-        HttpResponse response     { DownloadRssFeed( L"https://weather.gc.ca/rss/weather/49.174_-122.828_e.xml", lastModified ) };
+        HttpResponse response     { DownloadRssFeed( FeedUrl, lastModified ) };
 
         if ( response.statusCode == 200 ) {
             SaveRssToFile( response );
