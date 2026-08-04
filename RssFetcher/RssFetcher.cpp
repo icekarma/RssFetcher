@@ -184,7 +184,7 @@ namespace {
         DWORD   dataSize { static_cast<DWORD>( ( lastModified.size( ) + 1 ) * sizeof( wchar_t ) ) };
         LSTATUS status   { RegSetKeyValueW( HKEY_CURRENT_USER, RegistryKeyName, L"LastModified", REG_SZ, lastModified.c_str( ), dataSize ) };
         if ( status != ERROR_SUCCESS ) {
-            std::cerr << std::format( "Failed to save Last-Modified value to registry: error {}", status );
+            std::wcerr << std::format( L"Failed to save Last-Modified value to registry: error {}\n", status );
             DebugBreak( );
             return false;
         }
@@ -378,7 +378,7 @@ namespace {
             SaveLastModified( response.lastModified );
             stTimestamp = HttpDateToSystemTime( response.lastModified );
         } else {
-            std::cerr << "Warning: No Last-Modified: header in response. Using current time for filename.\n";
+            std::wcerr << L"Warning: No Last-Modified: header in response. Using current time for filename.\n";
             GetSystemTime( &stTimestamp );
         }
 
@@ -416,14 +416,14 @@ namespace {
         lastError = GetLastError( );
         if ( !success ) {
             DebugBreak( );
-            std::cerr << std::format( "Couldn't convert SYSTEMTIME to FILETIME: error {}", lastError );
+            std::wcerr << std::format( L"Couldn't convert SYSTEMTIME to FILETIME: error {}\n", lastError );
         } else {
             SetLastError( ERROR_SUCCESS );
             success   = SetFileTime( hFile.get( ), nullptr, &ftTimestamp, &ftTimestamp );
             lastError = GetLastError( );
             if ( !success ) {
                 DebugBreak( );
-                std::cerr << std::format( "Couldn't set file time: error {}", lastError );
+                std::wcerr << std::format( L"Couldn't set file time: error {}\n", lastError );
             }
         }
 #endif // defined DEBUG_MODE
@@ -575,49 +575,46 @@ int main( ) {
 
     HRESULT hr { CoInitializeEx( nullptr, COINIT_MULTITHREADED ) };
     if ( FAILED( hr ) ) {
-        std::cerr << std::format( "Failed to initialize COM: error 0x{:08X}\n", hr );
+        std::wcerr << std::format( L"Failed to initialize COM: error 0x{:08X}\n", hr );
         DebugBreak( );
         return 1;
     }
 
     int exitCode { };
     try {
-#if defined DEBUG_MODE
-        std::wstring lastModified { };
-#else // !defined DEBUG_MODE
-        std::wstring lastModified { GetLastModified( ) };
-#endif // defined DEBUG_MODE
-        HttpResponse response     { DownloadRssFeed( FeedUrl, lastModified ) };
-
-        if ( response.statusCode == 200 ) {
+        std::wstring lastModified;
+#if !defined DEBUG_MODE
+        lastModified = GetLastModified( );
+#endif // !defined DEBUG_MODE
+        HttpResponse response { DownloadRssFeed( FeedUrl, lastModified ) };
+        if ( response.statusCode == HTTP_STATUS_OK ) {
+            std::wcout << L"Feed updated at " << response.lastModified << L".\n";
             SaveRssToFile( response );
 
             IXMLDOMDocument2Ptr doc { ParseRssXmlDOM( response.body ) };
             if ( doc && ProcessFeedData( doc ) && pWeatherFeed ) {
                 try {
-                    Sqlite3Ptr db { InitializeDatabase( DatabaseFileName ) };
-                    SaveWeatherFeedToDatabase( db, pWeatherFeed );
-                    exitCode = 0;
+                    SaveWeatherFeedToDatabase( InitializeDatabase( DatabaseFileName ), pWeatherFeed );
                 } catch ( std::exception const& e ) {
                     DebugBreak( );
-                    std::cerr << "Database error: " << e.what( ) << "\n";
-                    exitCode = 1;
+                    std::wcerr << L"Database error: " << e.what( ) << L"\n";
+                    exitCode = 2;
                 }
             } else {
-                exitCode = 1;
+                exitCode = 4;
             }
-        } else if ( response.statusCode == 304 ) {
-            std::cout << "Feed not modified since last fetch.\n";
+        } else if ( response.statusCode == HTTP_STATUS_NOT_MODIFIED ) {
+            std::wcout << L"Feed not modified since last fetch.\n";
         } else {
             DebugBreak( );
-            std::cerr << std::format( "Failed to fetch feed: HTTP status code {}\n", response.statusCode );
-            exitCode = 1;
+            std::wcerr << std::format( L"Failed to fetch feed: HTTP status code {}\n", response.statusCode );
+            exitCode = 5;
         }
     }
     catch ( std::exception const& e ) {
         DebugBreak( );
-        std::cerr << "Error: " << e.what( ) << "\n";
-        exitCode = 1;
+        std::wcerr << L"Error: " << e.what( ) << L"\n";
+        exitCode = 6;
     }
 
     delete pWeatherFeed;
