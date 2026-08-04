@@ -139,7 +139,7 @@ namespace {
     IXMLDOMDocument2Ptr ParseRssXmlDOM( std::vector<BYTE> const& xmlData ) {
         IXMLDOMDocument2Ptr pDoc;
         HRESULT hr;
-    
+
         hr = CoCreateInstance( __uuidof( DOMDocument60 ), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS( &pDoc ) );
         if ( FAILED( hr ) ) {
             DebugBreak( );
