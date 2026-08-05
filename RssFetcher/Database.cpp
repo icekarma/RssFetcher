@@ -76,8 +76,11 @@ Sqlite3Ptr InitializeDatabase( std::wstring const& dbPath ) {
         L"CREATE TABLE IF NOT EXISTS Warnings ("
             L"Id TEXT PRIMARY KEY, "
             L"Updated TEXT, "
+            L"Title TEXT, "
             L"Published TEXT, "
-            L"Summary TEXT"
+            L"Summary TEXT, "
+            L"Impact TEXT, "
+            L"Confidence TEXT"
         L");"
     );
     ExecuteSql( db,
@@ -123,13 +126,16 @@ void SaveWeatherFeedToDatabase( Sqlite3Ptr const& db, WeatherFeed const* feed ) 
         // --- 2. Warnings ---
         for ( auto const& warning : feed->warnings ) {
             sqlite3_stmt* stmtRaw { };
-            int rc { sqlite3_prepare16_v2( db.get( ), L"INSERT INTO Warnings (Id, Updated, Published, Summary) VALUES (?, ?, ?, ?);", -1, &stmtRaw, nullptr ) };
+            int rc { sqlite3_prepare16_v2( db.get( ), L"INSERT INTO Warnings (Id, Updated, Title, Published, Summary, Impact, Confidence) VALUES (?, ?, ?, ?, ?, ?, ?);", -1, &stmtRaw, nullptr ) };
             Sqlite3StmtPtr stmt { stmtRaw };
 
-            sqlite3_bind_text16( stmt.get( ), 1, warning.id       .c_str( ), -1, SQLITE_STATIC );
-            sqlite3_bind_text16( stmt.get( ), 2, warning.updated  .c_str( ), -1, SQLITE_STATIC );
-            sqlite3_bind_text16( stmt.get( ), 3, warning.published.c_str( ), -1, SQLITE_STATIC );
-            sqlite3_bind_text16( stmt.get( ), 4, warning.summary  .c_str( ), -1, SQLITE_STATIC );
+            sqlite3_bind_text16( stmt.get( ), 1, warning.id        .c_str( ), -1, SQLITE_STATIC );
+            sqlite3_bind_text16( stmt.get( ), 2, warning.updated   .c_str( ), -1, SQLITE_STATIC );
+            sqlite3_bind_text16( stmt.get( ), 3, warning.title     .c_str( ), -1, SQLITE_STATIC );
+            sqlite3_bind_text16( stmt.get( ), 4, warning.published .c_str( ), -1, SQLITE_STATIC );
+            sqlite3_bind_text16( stmt.get( ), 5, warning.summary   .c_str( ), -1, SQLITE_STATIC );
+            sqlite3_bind_text16( stmt.get( ), 6, warning.impact    .c_str( ), -1, SQLITE_STATIC );
+            sqlite3_bind_text16( stmt.get( ), 7, warning.confidence.c_str( ), -1, SQLITE_STATIC );
 
             rc = sqlite3_step( stmt.get( ) );
             if ( ( rc == SQLITE_CONSTRAINT ) || ( rc == SQLITE_CONSTRAINT_PRIMARYKEY ) ) {

@@ -36,19 +36,26 @@ public:
 
     Warning( ) = default;
     Warning( IXMLDOMNodePtr const& node ):
-        id        { GetOptionalNodeText( node, L"atom:id"        ) },
-        updated   { GetOptionalNodeText( node, L"atom:updated"   ) },
-        published { GetOptionalNodeText( node, L"atom:published" ) },
-        summary   { GetOptionalNodeText( node, L"atom:summary"   ) }
+        id         { GetOptionalNodeText( node, L"atom:id"         ) },
+        updated    { GetOptionalNodeText( node, L"atom:updated"    ) },
+        title      { GetOptionalNodeText( node, L"atom:title"      ) },
+        published  { GetOptionalNodeText( node, L"atom:published"  ) },
+        summary    { GetOptionalNodeText( node, L"atom:summary"    ) },
+        impact     { GetOptionalNodeText( node, L"atom:impact"     ) },
+        confidence { GetOptionalNodeText( node, L"atom:confidence" ) }
     {
         /*empty*/
     }
 
     std::wstring id;
     std::wstring updated;
+    std::wstring title;
 
     std::wstring published;
     std::wstring summary;
+
+    std::wstring impact;
+    std::wstring confidence;
 
 };
 
