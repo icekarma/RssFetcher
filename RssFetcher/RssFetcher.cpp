@@ -497,7 +497,6 @@ bool ProcessFeedData( IXMLDOMDocument2Ptr const& doc ) {
 
     try {
         pWeatherFeed = new WeatherFeed { feedNode };
-        std::wcout << L"Feed last updated at " << pWeatherFeed->updated << L"\n";
     }
     catch ( std::exception const& e ) {
         DebugBreak( );
