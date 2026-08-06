@@ -108,6 +108,7 @@ void SaveWeatherFeedToDatabase( Sqlite3Ptr const& db, WeatherFeed const* feed ) 
             sqlite3_stmt* stmtRaw { };
             int rc { sqlite3_prepare16_v2( db.get( ), L"INSERT INTO CurrentConditions (Id, Updated, Published, Summary) VALUES (?, ?, ?, ?);", -1, &stmtRaw, nullptr ) };
             Sqlite3StmtPtr stmt { stmtRaw };
+            if ( rc != SQLITE_OK ) throw std::runtime_error { std::format( "Failed to prepare CurrentConditions INSERT: error {}", rc ) };
 
             sqlite3_bind_text16( stmt.get( ), 1, feed->currentConditions.id       .c_str( ), -1, SQLITE_STATIC );
             sqlite3_bind_text16( stmt.get( ), 2, feed->currentConditions.updated  .c_str( ), -1, SQLITE_STATIC );
@@ -124,49 +125,59 @@ void SaveWeatherFeedToDatabase( Sqlite3Ptr const& db, WeatherFeed const* feed ) 
         }
 
         // --- 2. Warnings ---
-        for ( auto const& warning : feed->warnings ) {
+        if ( !feed->warnings.empty( ) ) {
             sqlite3_stmt* stmtRaw { };
             int rc { sqlite3_prepare16_v2( db.get( ), L"INSERT INTO Warnings (Id, Updated, Title, Published, Summary, Impact, Confidence) VALUES (?, ?, ?, ?, ?, ?, ?);", -1, &stmtRaw, nullptr ) };
             Sqlite3StmtPtr stmt { stmtRaw };
+            if ( rc != SQLITE_OK ) throw std::runtime_error { std::format( "Failed to prepare Warnings INSERT: error {}", rc ) };
 
-            sqlite3_bind_text16( stmt.get( ), 1, warning.id        .c_str( ), -1, SQLITE_STATIC );
-            sqlite3_bind_text16( stmt.get( ), 2, warning.updated   .c_str( ), -1, SQLITE_STATIC );
-            sqlite3_bind_text16( stmt.get( ), 3, warning.title     .c_str( ), -1, SQLITE_STATIC );
-            sqlite3_bind_text16( stmt.get( ), 4, warning.published .c_str( ), -1, SQLITE_STATIC );
-            sqlite3_bind_text16( stmt.get( ), 5, warning.summary   .c_str( ), -1, SQLITE_STATIC );
-            sqlite3_bind_text16( stmt.get( ), 6, warning.impact    .c_str( ), -1, SQLITE_STATIC );
-            sqlite3_bind_text16( stmt.get( ), 7, warning.confidence.c_str( ), -1, SQLITE_STATIC );
+            for ( auto const& warning : feed->warnings ) {
+                sqlite3_reset( stmt.get( ) );
 
-            rc = sqlite3_step( stmt.get( ) );
-            if ( ( rc == SQLITE_CONSTRAINT ) || ( rc == SQLITE_CONSTRAINT_PRIMARYKEY ) ) {
-                VerifyDuplicate( db, L"Warnings", warning.id, warning.summary );
-            } else if ( rc != SQLITE_DONE ) {
-                DebugBreak( );
-                throw std::runtime_error { std::format( "Failed to insert Warning: error {}", rc ) };
+                sqlite3_bind_text16( stmt.get( ), 1, warning.id        .c_str( ), -1, SQLITE_STATIC );
+                sqlite3_bind_text16( stmt.get( ), 2, warning.updated   .c_str( ), -1, SQLITE_STATIC );
+                sqlite3_bind_text16( stmt.get( ), 3, warning.published .c_str( ), -1, SQLITE_STATIC );
+                sqlite3_bind_text16( stmt.get( ), 4, warning.title     .c_str( ), -1, SQLITE_STATIC );
+                sqlite3_bind_text16( stmt.get( ), 5, warning.summary   .c_str( ), -1, SQLITE_STATIC );
+                sqlite3_bind_text16( stmt.get( ), 6, warning.impact    .c_str( ), -1, SQLITE_STATIC );
+                sqlite3_bind_text16( stmt.get( ), 7, warning.confidence.c_str( ), -1, SQLITE_STATIC );
+
+                rc = sqlite3_step( stmt.get( ) );
+                if ( ( rc == SQLITE_CONSTRAINT ) || ( rc == SQLITE_CONSTRAINT_PRIMARYKEY ) ) {
+                    VerifyDuplicate( db, L"Warnings", warning.id, warning.summary );
+                } else if ( rc != SQLITE_DONE ) {
+                    DebugBreak( );
+                    throw std::runtime_error { std::format( "Failed to insert Warning: error {}", rc ) };
+                }
             }
         }
 
         // --- 3. Forecasts ---
-        for ( auto const& forecast : feed->forecasts ) {
+        if ( !feed->forecasts.empty( ) ) {
             sqlite3_stmt* stmtRaw { };
             int rc { sqlite3_prepare16_v2( db.get( ), L"INSERT INTO Forecasts (Id, Title, Updated, Published, Summary, Date, DayOfWeek, IsDaytime) VALUES (?, ?, ?, ?, ?, ?, ?, ?);", -1, &stmtRaw, nullptr ) };
             Sqlite3StmtPtr stmt { stmtRaw };
+            if ( rc != SQLITE_OK ) throw std::runtime_error { std::format( "Failed to prepare Forecasts INSERT: error {}", rc ) };
 
-            sqlite3_bind_text16( stmt.get( ), 1, forecast.id       .c_str( ), -1, SQLITE_STATIC );
-            sqlite3_bind_text16( stmt.get( ), 2, forecast.title    .c_str( ), -1, SQLITE_STATIC );
-            sqlite3_bind_text16( stmt.get( ), 3, forecast.updated  .c_str( ), -1, SQLITE_STATIC );
-            sqlite3_bind_text16( stmt.get( ), 4, forecast.published.c_str( ), -1, SQLITE_STATIC );
-            sqlite3_bind_text16( stmt.get( ), 5, forecast.summary  .c_str( ), -1, SQLITE_STATIC );
-            sqlite3_bind_text16( stmt.get( ), 6, forecast.date     .c_str( ), -1, SQLITE_STATIC );
-            sqlite3_bind_text16( stmt.get( ), 7, forecast.dayOfWeek.c_str( ), -1, SQLITE_STATIC );
-            sqlite3_bind_int   ( stmt.get( ), 8, forecast.isDaytime ? 1 : 0 );
+            for ( auto const& forecast : feed->forecasts ) {
+                sqlite3_reset( stmt.get( ) );
 
-            rc = sqlite3_step( stmt.get( ) );
-            if ( ( rc == SQLITE_CONSTRAINT ) || ( rc == SQLITE_CONSTRAINT_PRIMARYKEY ) ) {
-                VerifyDuplicate( db, L"Forecasts", forecast.id, forecast.summary );
-            } else if ( rc != SQLITE_DONE ) {
-                DebugBreak( );
-                throw std::runtime_error { std::format( "Failed to insert Forecast: error {}", rc ) };
+                sqlite3_bind_text16( stmt.get( ), 1, forecast.id       .c_str( ), -1, SQLITE_STATIC );
+                sqlite3_bind_text16( stmt.get( ), 2, forecast.title    .c_str( ), -1, SQLITE_STATIC );
+                sqlite3_bind_text16( stmt.get( ), 3, forecast.updated  .c_str( ), -1, SQLITE_STATIC );
+                sqlite3_bind_text16( stmt.get( ), 4, forecast.published.c_str( ), -1, SQLITE_STATIC );
+                sqlite3_bind_text16( stmt.get( ), 5, forecast.summary  .c_str( ), -1, SQLITE_STATIC );
+                sqlite3_bind_text16( stmt.get( ), 6, forecast.date     .c_str( ), -1, SQLITE_STATIC );
+                sqlite3_bind_text16( stmt.get( ), 7, forecast.dayOfWeek.c_str( ), -1, SQLITE_STATIC );
+                sqlite3_bind_int   ( stmt.get( ), 8, forecast.isDaytime ? 1 : 0 );
+
+                rc = sqlite3_step( stmt.get( ) );
+                if ( ( rc == SQLITE_CONSTRAINT ) || ( rc == SQLITE_CONSTRAINT_PRIMARYKEY ) ) {
+                    VerifyDuplicate( db, L"Forecasts", forecast.id, forecast.summary );
+                } else if ( rc != SQLITE_DONE ) {
+                    DebugBreak( );
+                    throw std::runtime_error { std::format( "Failed to insert Forecast: error {}", rc ) };
+                }
             }
         }
 
