@@ -100,7 +100,7 @@ void SaveWeatherFeedToDatabase( Sqlite3Ptr const& db, WeatherFeed const* feed ) 
         // --- 2. Warnings ---
         if ( !feed->warnings.empty( ) ) {
             sqlite3_stmt* stmtRaw { };
-            int rc { sqlite3_prepare16_v2( db.get( ), L"INSERT OR REPLACE INTO Warnings (Id, Updated, Title, Published, Summary, Impact, Confidence) VALUES (?, ?, ?, ?, ?, ?, ?);", -1, &stmtRaw, nullptr ) };
+            int rc { sqlite3_prepare16_v2( db.get( ), L"INSERT OR REPLACE INTO Warnings (Id, Updated, Published, Title, Summary, Impact, Confidence) VALUES (?, ?, ?, ?, ?, ?, ?);", -1, &stmtRaw, nullptr ) };
             Sqlite3StmtPtr stmt { stmtRaw };
             if ( rc != SQLITE_OK ) throw std::runtime_error { std::format( "Failed to prepare Warnings INSERT: error {}", rc ) };
 
