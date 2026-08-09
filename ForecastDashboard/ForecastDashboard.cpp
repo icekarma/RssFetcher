@@ -59,7 +59,17 @@ std::string HtmlHeader {
 <head>
     <meta charset="UTF-8">
     <title>Surrey Weather Forecast</title>
-    <link rel="stylesheet" href="/weather_/ForecastDashboard.css">
+    <link rel="icon" type="image/png" href="/weather_/weather-016.png" sizes="16x16">
+    <link rel="icon" type="image/png" href="/weather_/weather-024.png" sizes="24x24">
+    <link rel="icon" type="image/png" href="/weather_/weather-032.png" sizes="32x32">
+    <link rel="icon" type="image/png" href="/weather_/weather-048.png" sizes="48x48">
+    <link rel="icon" type="image/png" href="/weather_/weather-064.png" sizes="64x64">
+    <link rel="icon" type="image/png" href="/weather_/weather-128.png" sizes="128x128">
+    <link rel="icon" type="image/png" href="/weather_/weather-180.png" sizes="180x180">
+    <link rel="icon" type="image/png" href="/weather_/weather-192.png" sizes="192x192">
+    <link rel="icon" type="image/png" href="/weather_/weather-256.png" sizes="256x256">
+    <link rel="icon" type="image/png" href="/weather_/weather-512.png" sizes="512x512">
+    <link rel="stylesheet" type="text/css" href="/weather_/ForecastDashboard.css">
 </head>
 <body>
     <h2 style="text-align: center;">Surrey Weather Forecast</h2>
