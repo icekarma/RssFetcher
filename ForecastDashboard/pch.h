@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cerrno>
+#include <csignal>
+#include <cstring>
 #include <ctime>
 
 #include <chrono>

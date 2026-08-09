@@ -31,6 +31,16 @@ public:
 using Sqlite3StmtPtr = std::unique_ptr<sqlite3_stmt, Sqlite3StmtDeleter>;
 
 //================================================
+// Signal handling
+//================================================
+
+volatile sig_atomic_t g_ReloadDatabase { };
+
+void SigUsr1Handler( int /*signum*/ ) {
+    g_ReloadDatabase = 1;
+}
+
+//================================================
 // Constants
 //================================================
 
@@ -100,8 +110,10 @@ std::string HtmlFooter {
 </html>
 )" };
 
+char const* DatabasePath { "/opt/weather/weather_data.sqlite" };
+
 //================================================
-// Helper Functions
+// Helper functions
 //================================================
 
 std::string DecodeQueryString( std::string const& query ) {
@@ -128,13 +140,18 @@ std::string DecodeQueryString( std::string const& query ) {
 // HTML generation
 //================================================
 
-std::string GenerateForecastTable( sqlite3* db, std::string const& queryString ) {
+std::string GenerateForecastTable( Sqlite3Ptr const& db, std::string const& queryString ) {
     std::string html { HtmlHeader };
 
+    // Safety check in case the database failed to open during a reload
+    if ( !db ) {
+        return html + "<p>Database connection unavailable.</p></body></html>";
+    }
+
     // 1. Parse the selected timestamp from the query string (e.g., "updated=2026-08-09T18:00:00Z")
-    std::string selectedTimestamp;
-    std::string decodedQuery      { DecodeQueryString( queryString ) };
-    size_t const pos              { decodedQuery.find( "updated="  ) };
+    std::string       selectedTimestamp;
+    std::string const decodedQuery      { DecodeQueryString( queryString ) };
+    size_t      const pos               { decodedQuery.find( "updated="  ) };
     if ( pos != std::string::npos ) {
         selectedTimestamp = decodedQuery.substr( pos + 8 ); // 8 is length of "updated="
         size_t const ampPos { selectedTimestamp.find( '&' ) };
@@ -145,8 +162,8 @@ std::string GenerateForecastTable( sqlite3* db, std::string const& queryString )
 
     // 2. Query all available timestamps for the dropdown
     sqlite3_stmt* stmtTimestampsRaw { };
-    if ( sqlite3_prepare_v2( db, SqlTimestampsQuery, -1, &stmtTimestampsRaw, nullptr ) != SQLITE_OK ) {
-        return html + std::format( "<p>Database error (timestamps): {}</p></body></html>", sqlite3_errmsg( db ) );
+    if ( sqlite3_prepare_v2( db.get( ), SqlTimestampsQuery, -1, &stmtTimestampsRaw, nullptr ) != SQLITE_OK ) {
+        return html + std::format( "<p>Database error (timestamps): {}</p></body></html>", sqlite3_errmsg( db.get( ) ) );
     }
     Sqlite3StmtPtr stmtTimestamps { stmtTimestampsRaw };
 
@@ -197,8 +214,8 @@ std::string GenerateForecastTable( sqlite3* db, std::string const& queryString )
 
     // 3. Query the actual forecast data using parameterized binding
     sqlite3_stmt* stmtForecastRaw { };
-    if ( sqlite3_prepare_v2( db, SqlForecastQuery, -1, &stmtForecastRaw, nullptr ) != SQLITE_OK ) {
-        return html + std::format( "<tr><td colspan=\"3\">Database error (forecast): {}</td></tr></tbody></table></body></html>", sqlite3_errmsg( db ) );
+    if ( sqlite3_prepare_v2( db.get( ), SqlForecastQuery, -1, &stmtForecastRaw, nullptr ) != SQLITE_OK ) {
+        return html + std::format( "<tr><td colspan=\"3\">Database error (forecast): {}</td></tr></tbody></table></body></html>", sqlite3_errmsg( db.get( ) ) );
     }
     Sqlite3StmtPtr stmtForecast { stmtForecastRaw };
 
@@ -209,16 +226,15 @@ std::string GenerateForecastTable( sqlite3* db, std::string const& queryString )
     while ( sqlite3_step( stmtForecast.get( ) ) == SQLITE_ROW ) {
         hasData = true;
 
-        char        const* date        = reinterpret_cast<char const*>( sqlite3_column_text( stmtForecast.get( ), 0 ) );
-        char        const* dayOfWeek   = reinterpret_cast<char const*>( sqlite3_column_text( stmtForecast.get( ), 1 ) );
-        int         const  isDaytime   =                              ( sqlite3_column_int ( stmtForecast.get( ), 2 ) );
-        char        const* summaryRaw  = reinterpret_cast<char const*>( sqlite3_column_text( stmtForecast.get( ), 4 ) );
+        char        const* date        { reinterpret_cast<char const*>( sqlite3_column_text( stmtForecast.get( ), 0 ) ) };
+        char        const* dayOfWeek   { reinterpret_cast<char const*>( sqlite3_column_text( stmtForecast.get( ), 1 ) ) };
+        int         const  isDaytime   {                              ( sqlite3_column_int ( stmtForecast.get( ), 2 ) ) };
+        char        const* summaryRaw  { reinterpret_cast<char const*>( sqlite3_column_text( stmtForecast.get( ), 4 ) ) };
 
-        std::string        summary     = summaryRaw ? summaryRaw : "";
-        std::string const  periodClass = isDaytime ? "day" : "night";
-        std::string const  periodName  = std::string { dayOfWeek ? dayOfWeek : "Unknown" } + ( isDaytime ? "" : " night" );
-
-        size_t const pos { summary.find( " Forecast issued " ) };
+        std::string        summary     { summaryRaw ? summaryRaw : ""        };
+        std::string const  periodClass { isDaytime  ? "day"      : "night"   };
+        std::string const  periodName  { std::string { dayOfWeek ? dayOfWeek : "Unknown" } + ( isDaytime ? "" : " night" ) };
+        size_t      const  pos         { summary.find( " Forecast issued " ) };
         if ( pos != std::string::npos ) {
             summary = summary.substr( 0, pos );
         }
@@ -248,25 +264,44 @@ std::string GenerateForecastTable( sqlite3* db, std::string const& queryString )
 //================================================
 
 int main( ) {
-    FCGX_Init( );
-
-    FCGX_Request request;
-    FCGX_InitRequest( &request, 0, 0 );
-
-    sqlite3* dbRaw { };
-    int rc { sqlite3_open( "/opt/weather/weather_data.sqlite", &dbRaw ) };
-    Sqlite3Ptr db { dbRaw };
-    if ( rc != SQLITE_OK ) {
-        std::cerr << std::format( "Failed to open SQLite database: error {}\n", rc );
+    struct sigaction sa { };
+    sigemptyset( &sa.sa_mask );
+    sa.sa_handler = SigUsr1Handler;
+    sa.sa_flags   = SA_RESTART;
+    errno = 0;
+    if ( sigaction( SIGUSR1, &sa, nullptr ) == -1 ) {
+        auto err { errno };
+        std::cerr << std::format( "Failed to register SIGUSR1 handler: error {} [{}]\n", strerror( err ), err );
         return 1;
     }
 
+    FCGX_Request request;
+    FCGX_Init( );
+    FCGX_InitRequest( &request, 0, 0 );
+
+    sqlite3* dbRaw { };
+    if ( sqlite3_open( DatabasePath, &dbRaw ) != SQLITE_OK ) {
+        std::cerr << std::format( "Failed to open SQLite database: error {}\n", sqlite3_errmsg( dbRaw ) );
+        return 1;
+    }
+    Sqlite3Ptr db { dbRaw };
+
     while ( FCGX_Accept_r( &request ) >= 0 ) {
-        // Fetch the QUERY_STRING from FastCGI environment
-        char*       queryEnv     { FCGX_GetParam( "QUERY_STRING", request.envp ) };
-        std::string queryString  { queryEnv ? queryEnv : "" };
-        std::string htmlPayload  { GenerateForecastTable( db.get( ), queryString ) };
-        std::string httpResponse { std::format(
+        if ( g_ReloadDatabase ) {
+            g_ReloadDatabase = 0;
+
+            db.reset( );
+            if ( sqlite3_open( DatabasePath, &dbRaw ) != SQLITE_OK ) {
+                std::cerr << std::format( "Failed to reopen SQLite database during reload: error {}\n", sqlite3_errmsg( dbRaw ) );
+            } else {
+                db.reset( dbRaw );
+            }
+        }
+
+        char        const* queryEnv     { FCGX_GetParam( "QUERY_STRING", request.envp ) };
+        std::string const  queryString  { queryEnv ? queryEnv : "" };
+        std::string const  htmlPayload  { GenerateForecastTable( db, queryString ) };
+        std::string const  httpResponse { std::format(
             "Content-type: text/html; charset=utf-8\r\n"
             "Content-Length: {}\r\n"
             "\r\n"
