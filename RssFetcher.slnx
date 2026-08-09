@@ -3,6 +3,10 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
+  <Project Path="ForecastDashboard/ForecastDashboard.vcxproj" Id="10ceda66-20e9-4599-a939-5280e966e220">
+    <Platform Solution="*|x86" Project="x86" />
+    <Deploy />
+  </Project>
   <Project Path="RssFetcher/RssFetcher.vcxproj" Id="e8949ee5-c72e-4a35-9da9-ff15ca175d05" />
   <Project Path="RssImporter/RssImporter.vcxproj" Id="47ca2959-764f-4cd4-86cc-4de74f9ae661" />
 </Solution>
