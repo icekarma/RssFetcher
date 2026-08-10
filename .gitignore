@@ -8,6 +8,15 @@
 ##################################################
 
 *.rss
+ForecastDashboard/weather-016.png
+ForecastDashboard/weather-024.png
+ForecastDashboard/weather-032.png
+ForecastDashboard/weather-064.png
+ForecastDashboard/weather-128.png
+ForecastDashboard/weather-256.png
+ForecastDashboard/weather-512.png
+RssFetcher/sqlite3.c
+RssFetcher/sqlite3.h
 
 ##################################################
 
